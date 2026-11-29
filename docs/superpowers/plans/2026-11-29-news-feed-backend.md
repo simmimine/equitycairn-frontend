@@ -33,10 +33,12 @@
 ### Task 1: News API client
 
 **Files:**
+
 - Create: `src/lib/news/client.ts`
 - Test: `src/lib/news/client.test.ts`
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -44,14 +46,22 @@ export type NewsStory = {
   id: string;
   headline: string;
   publisher: string;
-  kind: "publisher_report" | "company_release" | "regulatory_filing" | "exchange_notice";
+  kind:
+    | "publisher_report"
+    | "company_release"
+    | "regulatory_filing"
+    | "exchange_notice";
   url: string;
   publishedAt: string; // normalised with toISOString()
   attribution: string;
   tickers: { ticker: string; company: string }[]; // API spelling
   coverageCount: number;
 };
-export type NewsPage = { stories: NewsStory[]; hasMore: boolean; generatedAt: string };
+export type NewsPage = {
+  stories: NewsStory[];
+  hasMore: boolean;
+  generatedAt: string;
+};
 /** Newest stories for `tickers` (API spelling, 1 to 50). Throws NewsApiError. */
 export async function listNews(tickers: string[]): Promise<NewsPage>;
 export class NewsApiError extends Error {}
@@ -68,11 +78,13 @@ Behaviour: `import "server-only"`. Request `GET <NEWS_API_URL>/v1/news?tickers=A
 ### Task 2: Show real stories in the feed
 
 **Files:**
+
 - Modify: `src/lib/feed/{types,get-feed,filter,format}.ts`, `src/app/feed/feed-content.tsx`, `src/components/feed/{feed-app,story-card}.tsx`, `src/app/e2e-feed/page.tsx`, and any component the type change touches
 - Create: `src/components/feed/retry-button.tsx`, `src/test-utils/feed-fixtures.ts`
 - Test: the matching `*.test.ts(x)` files
 
 **Interfaces:**
+
 - Consumes: Task 1's `listNews`, `NewsStory`, `NewsApiError`.
 - Produces:
 
@@ -102,6 +114,7 @@ export async function getFeed(tickers: string[]): Promise<Feed>;
 `getFeed` rules: no tickers => no call, empty feed. At most 50. Request spelling is `.` => `-`; replies are mapped back through the watchlist. A story with no followed ticker is dropped. Company name is `companyName(ticker)`, else the API's non-empty `company`, else null. `generatedAt` is the API's. On `NewsApiError`: `console.error` the message, return the companies with `stories: []`, `unavailable: true`, `hasMore: false`, `generatedAt` now. Other errors are not caught. `src/lib/feed/get-feed.ts` gets `import "server-only"`; all mock sample data is deleted.
 
 UI rules:
+
 - Ticker filter matches any of `story.tickers`; search matches headline, publisher, any ticker and its company name.
 - Card: one `TickerChip` per ticker (wrapping); no SAMPLE badge; `attribution` shown as muted `text-xs`, wrapping (`break-words`).
 - `coverageLabel`: filing => `Filed document · original link`; count 1 => `1 source link`; else `N reports grouped`.
@@ -122,10 +135,12 @@ UI rules:
 ### Task 3: Playwright against a fake news server, and docs
 
 **Files:**
+
 - Create: `e2e/fake-news-api.mjs`
 - Modify: `playwright.config.ts`, `e2e/feed.spec.ts`, `e2e/feed-breakpoints.spec.ts`, any other spec the change breaks, `.env.example`, `README.md`
 
 **Interfaces:**
+
 - Consumes: Task 2's UI copy and states; `/e2e-feed?tickers=…&name=…`.
 - Produces: fake server on `127.0.0.1:${E2E_NEWS_PORT || 3101}`.
 
