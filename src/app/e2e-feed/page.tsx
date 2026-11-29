@@ -8,9 +8,6 @@ import { FeedHarness } from "./harness";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-/** Fixed, so story times and the time filters give the same result every run. */
-const NOW = new Date("2026-11-25T12:00:00Z");
-
 async function Content({
   searchParams,
 }: {
@@ -25,14 +22,14 @@ async function Content({
     .map((t) => t.trim())
     .filter(Boolean);
   const name = q.name ?? "Simeon";
-  const feed = await getFeed(tickers, NOW);
+  const feed = await getFeed(tickers);
   return <FeedHarness feed={feed} firstName={name || null} />;
 }
 
 /**
- * Test-only page: the real feed on mocked stories with a fake sign out, so
- * Playwright can exercise it without Supabase. 404s unless the e2e web server
- * (playwright.config.ts) turns it on.
+ * Test-only page: the real feed, with stories from `NEWS_API_URL`, and a fake
+ * sign out, so Playwright can exercise it without Supabase. 404s unless the e2e
+ * web server (playwright.config.ts) turns it on.
  *
  * `?tickers=AAPL,NVDA,MSFT` (empty for none) and `?name=Simeon` (empty for none).
  */

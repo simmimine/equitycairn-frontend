@@ -26,13 +26,14 @@ function story(
 ): Story {
   return {
     id,
-    ticker,
+    tickers: ticker.split(" "),
     headline,
     publisher,
     kind: "news",
     publishedAt: new Date(Date.parse(NOW) - ageMs).toISOString(),
-    linkCount: 1,
+    coverageCount: 1,
     originalUrl: `https://example.com/${id}`,
+    attribution: "Source: Example",
     isNew: false,
   };
 }
@@ -94,6 +95,24 @@ describe("filterStories", () => {
       }),
     ).toEqual(["overDay"]);
     expect(ids({ ticker: "NVDA", query: "apple" })).toEqual([]);
+  });
+});
+
+describe("filterStories with a story about several companies", () => {
+  const joint = [story("joint", "AAPL NVDA", "Example Wire", HOUR)];
+  const match = (filters: Partial<FeedFilters>) =>
+    filterStories(joint, companies, { ...NO_FILTERS, ...filters }, NOW).length;
+
+  it.each(["AAPL", "NVDA"])("matches the %s filter", (ticker) => {
+    expect(match({ ticker })).toBe(1);
+  });
+
+  it("does not match another company's filter", () => {
+    expect(match({ ticker: "ZZZZ" })).toBe(0);
+  });
+
+  it.each(["aapl", "nvda", "apple", "nvidia"])("is found by %s", (query) => {
+    expect(match({ query })).toBe(1);
   });
 });
 

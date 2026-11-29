@@ -1,19 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { companyName, coverageLabel, formatPublished, webLink } from "./format";
-import type { Story } from "./types";
-
-const story: Story = {
-  id: "AAPL-1",
-  ticker: "AAPL",
-  headline: "Example",
-  publisher: "Example Wire",
-  kind: "news",
-  publishedAt: "2026-11-24T09:42:00.000Z",
-  linkCount: 1,
-  originalUrl: "https://example.com/a",
-  isNew: false,
-};
+import { makeStory } from "@/test-utils/feed-fixtures";
 
 describe("formatPublished", () => {
   const originalTz = process.env.TZ;
@@ -42,16 +30,18 @@ describe("formatPublished", () => {
 });
 
 describe("coverageLabel", () => {
-  it("names a filing whatever its link count", () => {
-    expect(coverageLabel({ ...story, kind: "filing", linkCount: 4 })).toBe(
+  it("names a filing whatever its coverage count", () => {
+    expect(coverageLabel(makeStory({ kind: "filing", coverageCount: 4 }))).toBe(
       "Filed document · original link",
     );
   });
 
   it("counts one link or a group", () => {
-    expect(coverageLabel(story)).toBe("1 sample link");
-    expect(coverageLabel({ ...story, linkCount: 3 })).toBe(
-      "3 sample links grouped",
+    expect(coverageLabel(makeStory({ coverageCount: 1 }))).toBe(
+      "1 source link",
+    );
+    expect(coverageLabel(makeStory({ coverageCount: 3 }))).toBe(
+      "3 reports grouped",
     );
   });
 });

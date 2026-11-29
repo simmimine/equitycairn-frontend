@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Story } from "@/lib/feed/types";
+import { makeStory } from "@/test-utils/feed-fixtures";
 
 import { StoryCard } from "./story-card";
 
@@ -12,21 +12,20 @@ vi.mock("./coming-soon", () => ({ useComingSoon: () => notice }));
 vi.mock("@/lib/feed/format", async (importOriginal) => ({
   webLink: (await importOriginal<typeof import("@/lib/feed/format")>()).webLink,
   formatPublished: (iso: string) => `published ${iso}`,
-  coverageLabel: (story: { linkCount: number }) =>
-    `coverage of ${story.linkCount}`,
+  coverageLabel: (story: { coverageCount: number }) =>
+    `coverage of ${story.coverageCount}`,
 }));
 
-const story: Story = {
-  id: "s1",
-  ticker: "BRK.B",
+const story = makeStory({
+  tickers: ["BRK.B"],
   headline: "Sample headline about a holding company",
   publisher: "Example Wire",
-  kind: "news",
   publishedAt: "2026-11-25T09:30:00Z",
-  linkCount: 3,
+  coverageCount: 3,
   originalUrl: "https://example.com/story",
+  attribution: "Source: U.S. Securities and Exchange Commission",
   isNew: true,
-};
+});
 
 beforeEach(() => {
   notice.mockReset();
@@ -40,7 +39,7 @@ describe("StoryCard", () => {
       screen.getByRole("heading", { level: 2, name: story.headline }),
     );
     expect(screen.getByText("BRK.B")).toBeInTheDocument();
-    expect(screen.getByText("SAMPLE")).toBeInTheDocument();
+    expect(screen.queryByText("SAMPLE")).not.toBeInTheDocument();
     expect(screen.getByText("Example Wire")).toBeInTheDocument();
     expect(screen.getByText("coverage of 3")).toBeInTheDocument();
   });
@@ -125,6 +124,22 @@ describe("StoryCard", () => {
     render(<StoryCard story={story} />);
     expect(screen.getByText("Example Wire")).toHaveClass(
       "min-w-0",
+      "break-words",
+    );
+  });
+
+  it("shows a chip for each ticker, in a row that wraps", () => {
+    render(<StoryCard story={{ ...story, tickers: ["AAPL", "MSFT"] }} />);
+    const first = screen.getByText("AAPL");
+    expect(screen.getByText("MSFT").parentElement).toBe(first.parentElement);
+    expect(first.parentElement).toHaveClass("flex-wrap");
+  });
+
+  it("credits the source in muted small text that wraps", () => {
+    render(<StoryCard story={story} />);
+    expect(screen.getByText(story.attribution)).toHaveClass(
+      "text-xs",
+      "text-muted-foreground",
       "break-words",
     );
   });

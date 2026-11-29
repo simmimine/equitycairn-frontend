@@ -208,6 +208,14 @@ describe("listNews reply", () => {
     expect(warn.mock.calls).toEqual([["news API: skipped 2 invalid stories"]]);
   });
 
+  it("words the warning for a single skipped story", async () => {
+    reply(envelope({ data: [apiStory(), null] }));
+
+    await listNews(["AAPL"]);
+
+    expect(warn.mock.calls).toEqual([["news API: skipped 1 invalid story"]]);
+  });
+
   it("does not warn about duplicates", async () => {
     reply(envelope({ data: [apiStory(), apiStory()] }));
 
@@ -307,6 +315,26 @@ describe("listNews failures", () => {
 
     expect((await failure()).message).toContain("TimeoutError");
   });
+
+  // Next ends a prerender by rejecting fetch; that is not a news API failure.
+  it.each(["request", "body"])(
+    "passes on Next's prerender interrupt from the %s",
+    async (stage) => {
+      const interrupt = Object.assign(new Error("prerender is complete"), {
+        digest: "HANGING_PROMISE_REJECTION",
+      });
+      if (stage === "request") fetchMock.mockRejectedValue(interrupt);
+      else {
+        fetchMock.mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: () => Promise.reject(interrupt),
+        } as Response);
+      }
+
+      await expect(listNews(["AAPL"])).rejects.toBe(interrupt);
+    },
+  );
 
   it("throws for a body that is not JSON", async () => {
     reply(`not json ${KEY}`);

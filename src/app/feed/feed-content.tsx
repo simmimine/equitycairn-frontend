@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getFeed } from "@/lib/feed/get-feed";
 import { getProfile } from "@/lib/onboarding/store";
 
-/** The watchlist newsfeed. Stories are mocked by `getFeed` until the backend exists. */
+/** The watchlist newsfeed: the newest stories `getFeed` has for the user. */
 export async function FeedContent() {
   const user = await requireUser();
   const profile = await getProfile(user.id);

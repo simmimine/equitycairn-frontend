@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
 const TIMEOUT_MS = 8000;
@@ -88,6 +89,8 @@ function newsUrl(base: string, tickers: string[]): string {
 
 // Only the error's name: fetch messages can quote the URL or the key header.
 function failed(stage: string, error: unknown): NewsApiError {
+  // Next's own interrupts (a prerender ending rejects fetch) must pass through.
+  unstable_rethrow(error);
   const name = error instanceof Error ? error.name : "unknown error";
   return new NewsApiError(`news API: ${stage} failed: ${name}`);
 }
@@ -144,7 +147,8 @@ export async function listNews(tickers: string[]): Promise<NewsPage> {
   }
   // The count only: a story's content does not belong in the log.
   if (invalid > 0) {
-    console.warn(`news API: skipped ${invalid} invalid stories`);
+    const noun = invalid === 1 ? "story" : "stories";
+    console.warn(`news API: skipped ${invalid} invalid ${noun}`);
     // Nothing usable is a fault, not an empty feed.
     if (stories.size === 0) {
       throw new NewsApiError("news API: the reply has no valid stories");

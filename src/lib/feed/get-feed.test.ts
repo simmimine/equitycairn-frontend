@@ -1,141 +1,276 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { filterStories } from "./filter";
+import type { NewsPage, NewsStory } from "@/lib/news/client";
+
+const listNews = vi.hoisted(() => vi.fn());
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/news/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/news/client")>()),
+  listNews,
+}));
+
+import { NewsApiError } from "@/lib/news/client";
+
 import { getFeed } from "./get-feed";
-import { NO_FILTERS, type TimeRange } from "./types";
 
-const NOW = new Date("2026-11-24T10:00:00.000Z");
-const THREE = ["AAPL", "NVDA", "MSFT"];
-// 50 made-up tickers, letters only like real ones: TAA, TAB, ...
-const letter = (n: number) => String.fromCharCode(65 + n);
-const many = Array.from(
-  { length: 50 },
-  (_, i) => `T${letter(Math.floor(i / 26))}${letter(i % 26)}`,
-);
+const GENERATED = "2026-11-29T11:00:00.000Z";
+const MINUTE = 60 * 1000;
+const ago = (ms: number) => new Date(Date.parse(GENERATED) - ms).toISOString();
+const error = vi.fn();
+
+function newsStory(overrides: Partial<NewsStory> = {}): NewsStory {
+  return {
+    id: "a",
+    headline: "Apple files 10-Q",
+    publisher: "SEC EDGAR",
+    kind: "regulatory_filing",
+    url: "https://www.sec.gov/filing/1",
+    publishedAt: ago(2 * 60 * MINUTE),
+    attribution: "Source: SEC",
+    tickers: [{ ticker: "AAPL", company: "Apple Inc." }],
+    coverageCount: 3,
+    ...overrides,
+  };
+}
+
+const tagged = (...tickers: string[]) =>
+  tickers.map((ticker) => ({ ticker, company: "" }));
+
+function reply(page: Partial<NewsPage> = {}) {
+  listNews.mockResolvedValue({
+    stories: [newsStory()],
+    hasMore: false,
+    generatedAt: GENERATED,
+    ...page,
+  });
+}
+
+beforeEach(() => {
+  listNews.mockReset();
+  reply();
+  error.mockReset();
+  vi.spyOn(console, "error").mockImplementation(error);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe("getFeed", () => {
-  it("lists the followed companies in order", async () => {
-    const feed = await getFeed(THREE, NOW);
-    expect(feed.companies).toEqual([
+  it("makes no request for an empty watchlist", async () => {
+    vi.useFakeTimers({ now: new Date(GENERATED) });
+
+    await expect(getFeed([])).resolves.toEqual({
+      companies: [],
+      stories: [],
+      generatedAt: GENERATED,
+      unavailable: false,
+      hasMore: false,
+    });
+    expect(listNews).not.toHaveBeenCalled();
+  });
+
+  it("maps the reply, with the API's time and more flag", async () => {
+    reply({ hasMore: true });
+
+    await expect(getFeed(["AAPL"])).resolves.toEqual({
+      companies: [{ ticker: "AAPL", name: "Apple Inc." }],
+      stories: [
+        {
+          id: "a",
+          tickers: ["AAPL"],
+          headline: "Apple files 10-Q",
+          publisher: "SEC EDGAR",
+          kind: "filing",
+          publishedAt: ago(2 * 60 * MINUTE),
+          coverageCount: 3,
+          originalUrl: "https://www.sec.gov/filing/1",
+          attribution: "Source: SEC",
+          isNew: false,
+        },
+      ],
+      generatedAt: GENERATED,
+      unavailable: false,
+      hasMore: true,
+    });
+    expect(listNews).toHaveBeenCalledExactlyOnceWith(["AAPL"]);
+  });
+
+  it.each([
+    ["publisher_report", "news"],
+    ["company_release", "news"],
+    ["exchange_notice", "news"],
+    ["regulatory_filing", "filing"],
+  ] as const)("shows a %s as %s", async (kind, expected) => {
+    reply({ stories: [newsStory({ kind })] });
+
+    const { stories } = await getFeed(["AAPL"]);
+
+    expect(stories[0].kind).toBe(expected);
+  });
+
+  it("asks for at most 50 companies", async () => {
+    const many = Array.from({ length: 51 }, (_, i) => `T${i}`);
+
+    const { companies } = await getFeed(many);
+
+    expect(listNews).toHaveBeenCalledExactlyOnceWith(many.slice(0, 50));
+    expect(companies.map((c) => c.ticker)).toEqual(many.slice(0, 50));
+  });
+
+  it("requests BRK.B as BRK-B and shows it as BRK.B", async () => {
+    reply({ stories: [newsStory({ tickers: tagged("BRK-B") })] });
+
+    const feed = await getFeed(["BRK.B"]);
+
+    expect(listNews).toHaveBeenCalledExactlyOnceWith(["BRK-B"]);
+    expect(feed.stories[0].tickers).toEqual(["BRK.B"]);
+    expect(feed.companies[0].ticker).toBe("BRK.B");
+  });
+
+  it("keeps only followed tickers, in watchlist order, once each", async () => {
+    reply({
+      stories: [newsStory({ tickers: tagged("MSFT", "TSLA", "AAPL", "AAPL") })],
+    });
+
+    const { stories } = await getFeed(["AAPL", "NVDA", "MSFT"]);
+
+    expect(stories[0].tickers).toEqual(["AAPL", "MSFT"]);
+  });
+
+  it("drops a story with no followed ticker and keeps the order", async () => {
+    reply({
+      stories: [
+        newsStory({ id: "c" }),
+        newsStory({ id: "other", tickers: tagged("TSLA") }),
+        newsStory({ id: "none", tickers: [] }),
+        newsStory({ id: "b" }),
+      ],
+    });
+
+    const { stories } = await getFeed(["AAPL"]);
+
+    expect(stories.map((s) => s.id)).toEqual(["c", "b"]);
+  });
+
+  it("names a company from our list, else the API, else not at all", async () => {
+    reply({
+      stories: [
+        newsStory({
+          id: "a",
+          tickers: [
+            { ticker: "AAPL", company: "APPLE INC /CA/" },
+            { ticker: "BRK-B", company: "" },
+            { ticker: "ZZZZ", company: "" },
+          ],
+        }),
+        newsStory({
+          id: "b",
+          tickers: [{ ticker: "BRK-B", company: "Berkshire Hathaway" }],
+        }),
+      ],
+    });
+
+    const { companies } = await getFeed(["AAPL", "BRK.B", "ZZZZ", "QQQQ"]);
+
+    expect(companies).toEqual([
       { ticker: "AAPL", name: "Apple Inc." },
-      { ticker: "NVDA", name: "NVIDIA" },
-      { ticker: "MSFT", name: "Microsoft" },
-    ]);
-    expect(feed.generatedAt).toBe(NOW.toISOString());
-  });
-
-  it("returns stories newest first, led by the boards' three", async () => {
-    const { stories } = await getFeed(THREE, NOW);
-    const times = stories.map((s) => s.publishedAt);
-    expect(times).toEqual([...times].sort().reverse());
-    expect(stories.slice(0, 3)).toMatchObject([
-      {
-        ticker: "AAPL",
-        headline: "Example coverage: company updates its services lineup",
-        publisher: "Example Publisher",
-        kind: "news",
-        linkCount: 3,
-      },
-      {
-        ticker: "NVDA",
-        headline: "Example coverage: new platform draws data-center interest",
-        publisher: "Example Wire",
-        kind: "news",
-        linkCount: 1,
-      },
-      {
-        ticker: "MSFT",
-        headline:
-          "Example filing: quarterly report adds context to company updates",
-        publisher: "Company filing",
-        kind: "filing",
-      },
+      { ticker: "BRK.B", name: "Berkshire Hathaway" },
+      { ticker: "ZZZZ", name: null },
+      { ticker: "QQQQ", name: null },
     ]);
   });
 
-  it("uses only placeholder publishers", async () => {
-    const { stories } = await getFeed([...THREE, "ZZZZ", "BRK.B"], NOW);
-    for (const story of stories) {
-      expect(story.publisher).toEqual(
-        story.kind === "filing"
-          ? "Company filing"
-          : expect.stringMatching(/^Example (Publisher|Wire)$/),
+  it("marks stories published under 60 minutes before the reply as new", async () => {
+    reply({
+      stories: [
+        newsStory({ id: "fresh", publishedAt: ago(60 * MINUTE - 1) }),
+        newsStory({ id: "hour", publishedAt: ago(60 * MINUTE) }),
+      ],
+    });
+
+    const { stories } = await getFeed(["AAPL"]);
+
+    expect(stories.map((s) => s.isNew)).toEqual([true, false]);
+  });
+
+  it("is unavailable, and logs why, when the news API fails", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-29T12:34:00.000Z") });
+    listNews.mockRejectedValue(new NewsApiError("news API: HTTP 500"));
+
+    await expect(getFeed(["AAPL", "ZZZZ"])).resolves.toEqual({
+      companies: [
+        { ticker: "AAPL", name: "Apple Inc." },
+        { ticker: "ZZZZ", name: null },
+      ],
+      stories: [],
+      generatedAt: "2026-11-29T12:34:00.000Z",
+      unavailable: true,
+      hasMore: false,
+    });
+    expect(error.mock.calls).toEqual([["news API: HTTP 500"]]);
+  });
+
+  it("does not catch other errors", async () => {
+    listNews.mockRejectedValue(new TypeError("a bug"));
+
+    await expect(getFeed(["AAPL"])).rejects.toThrow("a bug");
+    expect(error).not.toHaveBeenCalled();
+  });
+});
+
+// Through the real client, so only the network is faked.
+describe("getFeed on the real client", () => {
+  const apiStory = (id: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    headline: "Berkshire files 10-Q",
+    publisher: "SEC EDGAR",
+    kind: "regulatory_filing",
+    url: "https://www.sec.gov/filing/1",
+    published_at: ago(MINUTE),
+    source: { attribution: "Source: SEC" },
+    tickers: [{ ticker: "BRK-B", company: "Berkshire Hathaway" }],
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    const real =
+      await vi.importActual<typeof import("@/lib/news/client")>(
+        "@/lib/news/client",
       );
-      expect(story.headline).toMatch(/^Example (coverage|filing): /);
-    }
+    listNews.mockImplementation(real.listNews);
+    vi.stubEnv("NEWS_API_URL", "http://news.test");
+    vi.stubEnv("NEWS_API_KEY", "test-key");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
-  it("flags only stories from the last hour as new", async () => {
-    const { stories } = await getFeed(THREE, NOW);
-    for (const story of stories) {
-      const age = NOW.getTime() - Date.parse(story.publishedAt);
-      expect(story.isNew).toBe(age < 60 * 60 * 1000);
-    }
-    expect(stories.some((s) => s.isNew)).toBe(true);
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
-  it.each([[["ZZZZ", "BRK.B"]], [many]])(
-    "covers every ticker with safe, unique stories",
-    async (tickers) => {
-      const { stories } = await getFeed(tickers, NOW);
-      expect(new Set(stories.map((s) => s.ticker))).toEqual(new Set(tickers));
-      expect(new Set(stories.map((s) => s.id)).size).toBe(stories.length);
-      expect(stories.length).toBeGreaterThanOrEqual(tickers.length);
-      for (const story of stories) {
-        expect(story.originalUrl.startsWith("https://example.com/")).toBe(true);
-      }
-    },
-  );
-
-  it("keeps all of a 50-ticker watchlist in the past 24 hours", async () => {
-    expect(many.every((ticker) => /^[A-Z]+$/.test(ticker))).toBe(true);
-    const { stories, companies, generatedAt } = await getFeed(many, NOW);
-    const recent = filterStories(
-      stories,
-      companies,
-      { ...NO_FILTERS, time: "24h" },
-      generatedAt,
+  it("drops a malformed story and shows the rest", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          data: [
+            apiStory("a"),
+            apiStory("bad", { headline: "" }),
+            apiStory("c"),
+          ],
+          next_cursor: null,
+          generated_at: GENERATED,
+        }),
+      ),
     );
-    expect(new Set(recent.map((s) => s.ticker))).toEqual(new Set(many));
-  });
 
-  it("leaves unknown tickers unnamed", async () => {
-    const { companies } = await getFeed(["ZZZZ", "BRK.B"], NOW);
-    expect(companies.map((c) => c.name)).toEqual([null, null]);
-  });
+    const feed = await getFeed(["BRK.B"]);
 
-  it("is empty for an empty watchlist", async () => {
-    const feed = await getFeed([], NOW);
-    expect(feed.companies).toEqual([]);
-    expect(feed.stories).toEqual([]);
+    expect(feed.stories.map((s) => s.id)).toEqual(["a", "c"]);
+    expect(feed.unavailable).toBe(false);
   });
-
-  it("is deterministic for the same input and time", async () => {
-    expect(await getFeed(many, NOW)).toEqual(await getFeed(many, NOW));
-  });
-
-  it("defaults to the current time", async () => {
-    const before = Date.now();
-    const { generatedAt } = await getFeed(THREE);
-    expect(Date.parse(generatedAt)).toBeGreaterThanOrEqual(before);
-    expect(Date.parse(generatedAt)).toBeLessThanOrEqual(Date.now());
-  });
-
-  it.each([[THREE], [["ZZZZ", "BRK.B", "KO"]]])(
-    "gives each time range a different, non-zero count for %j",
-    async (tickers) => {
-      const { stories, companies, generatedAt } = await getFeed(tickers, NOW);
-      const counts = (["24h", "7d", "30d", "any"] as TimeRange[]).map(
-        (time) =>
-          filterStories(
-            stories,
-            companies,
-            { ...NO_FILTERS, time },
-            generatedAt,
-          ).length,
-      );
-      expect(new Set(counts).size).toBe(4);
-      expect(Math.min(...counts)).toBeGreaterThan(0);
-    },
-  );
 });
