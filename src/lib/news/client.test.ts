@@ -7,12 +7,15 @@ import { listNews, NewsApiError } from "./client";
 
 const KEY = "test-news-key-123";
 const fetchMock = vi.fn<typeof fetch>();
+const warn = vi.fn();
 
 beforeEach(() => {
   vi.stubEnv("NEWS_API_URL", "http://news.test:8080");
   vi.stubEnv("NEWS_API_KEY", KEY);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
+  warn.mockReset();
+  vi.spyOn(console, "warn").mockImplementation(warn);
 });
 
 afterEach(() => {
@@ -185,6 +188,39 @@ describe("listNews reply", () => {
     const { stories } = await listNews(["AAPL"]);
 
     expect(stories.map((s) => s.id)).toEqual(["a", "c"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns once with only the count of skipped stories", async () => {
+    reply(
+      envelope({
+        data: [
+          apiStory({ id: "a" }),
+          apiStory({ id: "a" }),
+          apiStory({ id: "bad", headline: KEY, kind: "rumour" }),
+          null,
+        ],
+      }),
+    );
+
+    await listNews(["AAPL"]);
+
+    expect(warn.mock.calls).toEqual([["news API: skipped 2 invalid stories"]]);
+  });
+
+  it("does not warn about duplicates", async () => {
+    reply(envelope({ data: [apiStory(), apiStory()] }));
+
+    await listNews(["AAPL"]);
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("returns no stories for an empty list", async () => {
+    reply(envelope({ data: [] }));
+
+    await expect(listNews(["AAPL"])).resolves.toMatchObject({ stories: [] });
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("drops duplicate ids, keeping the first and the order", async () => {
@@ -288,5 +324,12 @@ describe("listNews failures", () => {
     reply(body);
 
     await failure();
+  });
+
+  it("throws when every story is invalid", async () => {
+    reply(envelope({ data: [null, apiStory({ kind: "rumour" })] }));
+
+    expect((await failure()).message).toContain("no valid stories");
+    expect(warn.mock.calls).toEqual([["news API: skipped 2 invalid stories"]]);
   });
 });

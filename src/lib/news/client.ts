@@ -4,16 +4,18 @@ import { z } from "zod";
 
 const TIMEOUT_MS = 8000;
 const PAGE_SIZE = 100;
+const KINDS = [
+  "publisher_report",
+  "company_release",
+  "regulatory_filing",
+  "exchange_notice",
+] as const;
 
 export type NewsStory = {
   id: string;
   headline: string;
   publisher: string;
-  kind:
-    | "publisher_report"
-    | "company_release"
-    | "regulatory_filing"
-    | "exchange_notice";
+  kind: (typeof KINDS)[number];
   url: string;
   publishedAt: string; // normalised with toISOString()
   attribution: string;
@@ -47,12 +49,7 @@ const storySchema = z
     id: z.string().min(1),
     headline: z.string().min(1),
     publisher: z.string().min(1),
-    kind: z.enum([
-      "publisher_report",
-      "company_release",
-      "regulatory_filing",
-      "exchange_notice",
-    ]),
+    kind: z.enum(KINDS),
     // Rendered as a link, so web addresses only.
     url: z.url({ protocol: /^https?$/ }),
     published_at: time,
@@ -137,10 +134,20 @@ export async function listNews(tickers: string[]): Promise<NewsPage> {
   }
 
   const stories = new Map<string, NewsStory>();
+  let invalid = 0;
   for (const item of envelope.data.data) {
     const story = storySchema.safeParse(item);
-    if (story.success && !stories.has(story.data.id)) {
+    if (!story.success) invalid++;
+    else if (!stories.has(story.data.id)) {
       stories.set(story.data.id, story.data);
+    }
+  }
+  // The count only: a story's content does not belong in the log.
+  if (invalid > 0) {
+    console.warn(`news API: skipped ${invalid} invalid stories`);
+    // Nothing usable is a fault, not an empty feed.
+    if (stories.size === 0) {
+      throw new NewsApiError("news API: the reply has no valid stories");
     }
   }
 
