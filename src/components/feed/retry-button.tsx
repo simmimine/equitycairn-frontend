@@ -17,14 +17,17 @@ export function RetryButton() {
   useLayoutEffect(() => () => setTried(false), []);
 
   return (
-    <>
+    // The message sits beside the button, or wraps under it. Empty, it has no
+    // width, so it stays on the button's line and adds no height.
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
       <Button
         variant="outline"
-        className="mt-2 aria-disabled:pointer-events-none aria-disabled:opacity-50"
-        disabled={pending}
-        // Native `disabled` would drop keyboard focus.
-        focusableWhenDisabled
+        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        // Not `disabled`: natively it drops keyboard focus, and Base UI's
+        // `focusableWhenDisabled` cancels scrolling keys and browser shortcuts.
+        aria-disabled={pending}
         onClick={() => {
+          if (pending) return;
           setTried(true);
           startTransition(() => router.refresh());
         }}
@@ -32,9 +35,9 @@ export function RetryButton() {
         {pending ? "Trying…" : "Try again"}
       </Button>
       {/* Always mounted, so that its text arriving is announced. */}
-      <p role="status" className="sr-only">
+      <p role="status" className="text-xs text-muted-foreground">
         {tried && !pending ? "Still couldn't load your news." : ""}
       </p>
-    </>
+    </div>
   );
 }

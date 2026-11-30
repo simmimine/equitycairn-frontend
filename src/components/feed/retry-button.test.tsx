@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Activity, Suspense, use, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -63,6 +64,8 @@ describe("RetryButton", () => {
       "aria-disabled:opacity-50",
     );
     await click(button);
+    await act(() => userEvent.keyboard("{Enter}"));
+    await act(() => userEvent.keyboard(" "));
     expect(refresh).toHaveBeenCalledTimes(1);
 
     await act(async () => finish("Loaded"));
@@ -70,6 +73,39 @@ describe("RetryButton", () => {
     expect(button).toHaveTextContent("Try again");
     expect(button).not.toHaveAttribute("aria-disabled", "true");
     expect(button).toHaveFocus();
+  });
+
+  it("leaves scrolling keys and browser shortcuts alone while pending", async () => {
+    const { next, finish } = slowRetry();
+    render(<Page next={next} />);
+    const button = screen.getByRole("button");
+    await click(button);
+    expect(button).toHaveAttribute("aria-disabled", "true");
+
+    for (const init of [
+      { key: "ArrowDown" },
+      { key: "PageDown" },
+      { key: "F5" },
+      { key: "r", ctrlKey: true },
+    ]) {
+      // False would mean that the default action was prevented.
+      expect(fireEvent.keyDown(button, init), init.key).toBe(true);
+    }
+    await act(async () => finish("Loaded"));
+  });
+
+  it("shows the failure message under or beside the button", async () => {
+    render(<RetryButton />);
+    const button = screen.getByRole("button");
+    const status = screen.getByRole("status");
+    // Empty, it stays in the accessibility tree but takes no line of its own.
+    expect(status.parentElement).toBe(button.parentElement);
+    expect(button.parentElement).toHaveClass("flex", "flex-wrap");
+
+    await click(button);
+    expect(status).toHaveTextContent(FAILED);
+    expect(status).toHaveClass("text-xs", "text-muted-foreground");
+    expect(status).not.toHaveClass("sr-only", "hidden");
   });
 
   it("announces a retry that left it on screen, each time", async () => {

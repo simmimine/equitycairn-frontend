@@ -153,7 +153,10 @@ export function FeedApp({
                   onFocus={() => {
                     retryFocused.current = true;
                   }}
-                  onBlur={() => {
+                  onBlur={(event) => {
+                    // Still the active element: the window lost focus, not
+                    // the button.
+                    if (document.activeElement === event.target) return;
                     retryFocused.current = false;
                   }}
                 >

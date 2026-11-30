@@ -326,6 +326,17 @@ describe("FeedApp", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
+  it("still moves focus after the window lost it during a retry", () => {
+    const { rerender } = render(app(down));
+    retry().focus();
+    // Switching tab or window: a blur, with the button still the active element.
+    fireEvent.blur(retry());
+    expect(retry()).toHaveFocus();
+
+    rerender(app(feed));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
   it("leaves focus alone after a retry if the button did not have it", () => {
     const { rerender } = render(app(down));
     rerender(app(feed));
