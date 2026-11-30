@@ -26,8 +26,9 @@ export function StoryCard({ story }: { story: Story }) {
       )}
     >
       <div className="flex flex-wrap items-center gap-2 text-[0.6875rem] font-bold">
-        <TickerChip ticker={story.ticker} />
-        <span className="tracking-wide text-muted-foreground">SAMPLE</span>
+        {story.tickers.map((ticker) => (
+          <TickerChip key={ticker} ticker={ticker} />
+        ))}
         {story.isNew && (
           <span className="ml-auto flex h-[1.375rem] w-[2.625rem] items-center justify-center rounded-full bg-secondary text-link">
             NEW
@@ -43,6 +44,9 @@ export function StoryCard({ story }: { story: Story }) {
           {formatPublished(story.publishedAt)}
         </time>
       </div>
+      <p className="text-xs break-words text-muted-foreground">
+        {story.attribution}
+      </p>
       {original && (
         <a
           href={original}

@@ -1,12 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubMatchMedia, stubResizeObserver } from "@/test-utils/dom-stubs";
 
 const requireUser = vi.fn();
 const signOut = vi.hoisted(() => vi.fn());
 const getProfile = vi.fn();
+const listNews = vi.fn();
 const redirect = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
 });
@@ -16,9 +17,31 @@ vi.mock("@/lib/onboarding/store", () => ({
   getProfile: (...a: unknown[]) => getProfile(...a),
 }));
 vi.mock("@/app/actions/login", () => ({ signOut }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => redirect(u) }));
+vi.mock("next/navigation", () => ({
+  redirect: (u: string) => redirect(u),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/news/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/news/client")>()),
+  listNews: (...a: unknown[]) => listNews(...a),
+}));
+
+import { NewsApiError } from "@/lib/news/client";
 
 import { FeedContent } from "./feed-content";
+
+const newsStory = (id: string, ticker: string) => ({
+  id,
+  headline: `Headline ${id}`,
+  publisher: "SEC EDGAR",
+  kind: "regulatory_filing",
+  url: "https://www.sec.gov/filing/1",
+  publishedAt: "2026-11-29T10:00:00.000Z",
+  attribution: "Source: SEC",
+  tickers: [{ ticker, company: "" }],
+  coverageCount: 1,
+});
 
 beforeEach(() => {
   // jsdom has neither; the feed's header, sidebar and tab bar use both.
@@ -26,6 +49,15 @@ beforeEach(() => {
   stubResizeObserver();
   vi.clearAllMocks();
   requireUser.mockResolvedValue({ id: "u1" });
+  listNews.mockResolvedValue({
+    stories: [newsStory("a", "AAPL"), newsStory("m", "MSFT")],
+    hasMore: false,
+    generatedAt: "2026-11-29T11:00:00.000Z",
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("FeedContent", () => {
@@ -58,7 +90,8 @@ describe("FeedContent", () => {
       within(screen.getByRole("list", { name: "Stories" })).getAllByRole(
         "article",
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
+    expect(listNews).toHaveBeenCalledExactlyOnceWith(["AAPL", "MSFT"]);
     expect(
       screen.getByRole("button", { name: "Account menu" }),
     ).toBeInTheDocument();
@@ -86,6 +119,23 @@ describe("FeedContent", () => {
     expect((await FeedContent()).key).toBe("u1");
   });
 
+  it("keeps the watchlist when the news can't be loaded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    listNews.mockRejectedValue(new NewsApiError("news API: HTTP 500"));
+    getProfile.mockResolvedValue({
+      firstName: "Ann",
+      onboardedAt: "2026-11-24T00:00:00Z",
+      tickers: ["AAPL", "MSFT"],
+    });
+    render(await FeedContent());
+    expect(
+      screen.getByRole("heading", { name: "We couldn't load your news" }),
+    ).toBeInTheDocument();
+    const watchlist = screen.getByRole("list", { name: "Your watchlist" });
+    expect(within(watchlist).getByText("AAPL")).toBeInTheDocument();
+    expect(within(watchlist).getByText("MSFT")).toBeInTheDocument();
+  });
+
   it("shows an empty state with no tickers", async () => {
     getProfile.mockResolvedValue({
       firstName: null,
@@ -96,5 +146,6 @@ describe("FeedContent", () => {
     expect(
       screen.getByRole("heading", { name: "No companies yet" }),
     ).toBeInTheDocument();
+    expect(listNews).not.toHaveBeenCalled();
   });
 });

@@ -2,19 +2,51 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getFeed } from "@/lib/feed/get-feed";
 import type { Feed } from "@/lib/feed/types";
 import { stubMatchMedia, stubResizeObserver } from "@/test-utils/dom-stubs";
+import { makeFeed, makeStory } from "@/test-utils/feed-fixtures";
 
 import { FeedApp } from "./feed-app";
 
-const NOW = new Date("2026-11-25T12:00:00Z");
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
+const NOW = "2026-11-25T12:00:00.000Z";
 const SEARCH = "Search companies, tickers, or stories";
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
-let feed: Feed;
+const aged = (id: string, ticker: string, age: number, filing = false) =>
+  makeStory({
+    id,
+    tickers: [ticker],
+    headline: `Headline ${id}`,
+    publisher: filing ? "SEC EDGAR" : "Example Wire",
+    publishedAt: new Date(Date.parse(NOW) - age).toISOString(),
+  });
 
-beforeEach(async () => {
-  feed = await getFeed(["AAPL", "NVDA", "MSFT"], NOW);
+const feed: Feed = makeFeed({
+  generatedAt: NOW,
+  stories: [
+    makeStory({
+      id: "services",
+      headline: "Apple updates its services lineup",
+      publisher: "Example Wire",
+      publishedAt: new Date(Date.parse(NOW) - HOUR).toISOString(),
+    }),
+    aged("nvda", "NVDA", 2 * HOUR),
+    aged("msft", "MSFT", 3 * HOUR, true),
+    aged("week", "AAPL", 3 * DAY),
+    aged("month", "NVDA", 14 * DAY, true),
+    aged("old", "MSFT", 45 * DAY),
+  ],
+});
+
+/** A feed for Apple alone, with no filing in it. */
+const appleOnly = makeFeed({
+  generatedAt: NOW,
+  companies: [{ ticker: "AAPL", name: "Apple Inc." }],
+  stories: [aged("one", "AAPL", HOUR), aged("two", "AAPL", 2 * HOUR)],
 });
 
 function renderApp(f: Feed = feed, firstName: string | null = "Ann") {
@@ -67,12 +99,9 @@ describe("FeedApp", () => {
       within(main).getByText("Coverage around your followed companies."),
     ).toBeInTheDocument();
     expect(within(main).getByText("Newest first")).toBeInTheDocument();
-    expect(within(main).getByText("Example items")).toBeInTheDocument();
-    expect(
-      within(main).getByText(
-        "Example content only · sources shown here are placeholders.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(main).queryByText("Example items")).toBeNull();
+    expect(screen.queryByText(/Example content only/)).toBeNull();
+    expect(screen.queryByText(/Showing the newest 100 stories/)).toBeNull();
   });
 
   it("shows every story, newest first", () => {
@@ -80,7 +109,7 @@ describe("FeedApp", () => {
     expect(stories()).toHaveLength(6);
     expect(
       within(stories()[0]).getByRole("heading", {
-        name: "Example coverage: company updates its services lineup",
+        name: "Apple updates its services lineup",
       }),
     ).toBeInTheDocument();
     expect(screen.getByText("6 stories shown")).toBeInTheDocument();
@@ -112,11 +141,11 @@ describe("FeedApp", () => {
   it("narrows by source", () => {
     renderApp();
     fireEvent.change(screen.getByRole("combobox", { name: "Source" }), {
-      target: { value: "Company filing" },
+      target: { value: "SEC EDGAR" },
     });
     expect(stories()).toHaveLength(2);
     for (const story of stories()) {
-      expect(within(story).getByText("Company filing")).toBeInTheDocument();
+      expect(within(story).getByText("SEC EDGAR")).toBeInTheDocument();
     }
   });
 
@@ -136,7 +165,7 @@ describe("FeedApp", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Time range" }), {
       target: { value: "24h" },
     });
-    fireEvent.change(search(), { target: { value: "filing" } });
+    fireEvent.change(search(), { target: { value: "nothing" } });
 
     expect(screen.queryByRole("list", { name: "Stories" })).toBeNull();
     expect(
@@ -155,8 +184,8 @@ describe("FeedApp", () => {
     );
   });
 
-  it("explains an empty watchlist and shows no filters", async () => {
-    renderApp(await getFeed([], NOW), null);
+  it("explains an empty watchlist and shows no filters", () => {
+    renderApp(makeFeed({ companies: [], stories: [] }), null);
     expect(
       screen.getByRole("heading", { name: "No companies yet" }),
     ).toBeInTheDocument();
@@ -213,7 +242,7 @@ describe("FeedApp", () => {
     expect(stories()).toHaveLength(2);
   });
 
-  it("ignores a chosen ticker or source that the new feed does not have", async () => {
+  it("ignores a chosen ticker or source that the new feed does not have", () => {
     const view = (f: Feed, mode: "visible" | "hidden" = "visible") => (
       <Activity mode={mode}>
         <FeedApp feed={f} firstName="Ann" signOutAction={vi.fn()} />
@@ -222,15 +251,11 @@ describe("FeedApp", () => {
     const { rerender } = render(view(feed));
     fireEvent.click(pill("NVDA"));
     fireEvent.change(screen.getByRole("combobox", { name: "Source" }), {
-      target: { value: "Company filing" },
+      target: { value: "SEC EDGAR" },
     });
 
     // The watchlist changes while the route is hidden.
-    const apple = await getFeed(["AAPL"], NOW);
-    const next: Feed = {
-      ...apple,
-      stories: apple.stories.filter((s) => s.publisher !== "Company filing"),
-    };
+    const next = appleOnly;
     rerender(view(feed, "hidden"));
     rerender(view(next));
 
@@ -238,7 +263,157 @@ describe("FeedApp", () => {
     expect(pill("All")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("combobox", { name: "Source" })).toHaveValue("");
     // Searching afterwards does not bring the stale choices back.
-    fireEvent.change(search(), { target: { value: "example" } });
+    fireEvent.change(search(), { target: { value: "headline" } });
     expect(stories()).toHaveLength(next.stories.length);
+  });
+
+  it("filters a story about two companies under each of them", () => {
+    renderApp(
+      makeFeed({ stories: [makeStory({ tickers: ["AAPL", "MSFT"] })] }),
+    );
+    for (const ticker of ["AAPL", "MSFT"]) {
+      fireEvent.click(pill(ticker));
+      expect(stories()).toHaveLength(1);
+    }
+    fireEvent.click(pill("NVDA"));
+    expect(screen.queryByRole("list", { name: "Stories" })).toBeNull();
+  });
+
+  it("says it couldn't load the news, and offers a retry", () => {
+    renderApp(makeFeed({ stories: [], unavailable: true }));
+    expect(
+      screen.getByRole("heading", { name: "We couldn't load your news" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The news service didn't respond. Try again in a moment.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    expect(
+      screen.queryByRole("group", { name: "Filter by company" }),
+    ).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByText("Newest first")).toBeNull();
+    expect(screen.queryByText(/stor(y|ies) shown/)).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "No stories yet" }),
+    ).toBeNull();
+    // The watchlist is still known.
+    expect(
+      screen.getByRole("list", { name: "Your watchlist" }),
+    ).toHaveTextContent("AAPL");
+  });
+
+  const down = makeFeed({ stories: [], unavailable: true });
+  const retry = () => screen.getByRole("button", { name: "Try again" });
+  const app = (f: Feed, mode: "visible" | "hidden" = "visible") => (
+    <Activity mode={mode}>
+      <FeedApp feed={f} firstName="Ann" signOutAction={vi.fn()} />
+    </Activity>
+  );
+
+  it("moves focus to the heading when a retry removes the focused button", () => {
+    const { rerender } = render(app(down));
+    retry().focus();
+    // A retry that fails leaves focus where it was.
+    rerender(app({ ...down }));
+    expect(retry()).toHaveFocus();
+
+    rerender(app(feed));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("still moves focus after the window lost it during a retry", () => {
+    const { rerender } = render(app(down));
+    retry().focus();
+    // Switching tab or window: a blur, with the button still the active element.
+    fireEvent.blur(retry());
+    expect(retry()).toHaveFocus();
+
+    rerender(app(feed));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("leaves focus alone after a retry if the button did not have it", () => {
+    const { rerender } = render(app(down));
+    rerender(app(feed));
+    expect(document.body).toHaveFocus();
+
+    rerender(app(down));
+    retry().focus();
+    search().focus();
+    rerender(app(feed));
+    expect(search()).toHaveFocus();
+
+    // Left for nowhere in particular.
+    rerender(app(down));
+    retry().focus();
+    retry().blur();
+    rerender(app(feed));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("does not move focus for a retry button focused before its route was hidden", () => {
+    const { rerender } = render(app(down));
+    retry().focus();
+    rerender(app(down, "hidden"));
+    rerender(app(feed, "hidden"));
+    rerender(app(feed));
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
+  });
+
+  it("announces the count after a retry, in a region that was already there", () => {
+    const { container, rerender } = render(app(down));
+    const region = container.querySelector('p[aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+
+    rerender(app(feed));
+    expect(screen.getByText("6 stories shown")).toBe(region);
+  });
+
+  it("says there are no stories yet, with no filters", () => {
+    renderApp(makeFeed({ stories: [] }));
+    expect(
+      screen.getByRole("heading", { name: "No stories yet" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Nothing has been published for your watchlist recently.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Filter by company" }),
+    ).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByText("Newest first")).toBeNull();
+    expect(
+      screen.queryByRole("heading", {
+        name: "No stories match these filters",
+      }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("says when only the newest stories are shown, below the list", () => {
+    renderApp({ ...feed, hasMore: true });
+    const note = screen.getByText(
+      "Showing the newest 100 stories. Filters and search cover only these.",
+    );
+    expect(
+      screen
+        .getByRole("list", { name: "Stories" })
+        .compareDocumentPosition(note),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // It still applies when the filters match none of them.
+    fireEvent.change(search(), { target: { value: "nothing" } });
+    expect(note).toBeInTheDocument();
+  });
+
+  it("has no newest-100 note without stories", () => {
+    renderApp(makeFeed({ stories: [], hasMore: true }));
+    expect(screen.queryByText(/Showing the newest 100 stories/)).toBeNull();
   });
 });

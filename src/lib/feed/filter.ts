@@ -23,15 +23,15 @@ export function filterStories(
 
   return stories.filter(
     (story) =>
-      (ticker === null || story.ticker === ticker) &&
+      (ticker === null || story.tickers.includes(ticker)) &&
       (source === null || story.publisher === source) &&
       Date.parse(story.publishedAt) >= oldest &&
       (query === "" ||
         [
           story.headline,
-          story.ticker,
-          names.get(story.ticker),
           story.publisher,
+          ...story.tickers,
+          ...story.tickers.map((t) => names.get(t)),
         ].some((text) => text?.toLowerCase().includes(query))),
   );
 }

@@ -12,6 +12,7 @@ import { AppHeader } from "./app-header";
 import { ComingSoonProvider, useComingSoon } from "./coming-soon";
 import { ContextPanel } from "./context-panel";
 import { FeedFilterBar } from "./feed-filters";
+import { RetryButton } from "./retry-button";
 import { Sidebar } from "./sidebar";
 import { StoryCard } from "./story-card";
 import { FOCUS_RING } from "./styles";
@@ -33,7 +34,8 @@ export function FeedApp({
 }) {
   const [chosen, setFilters] = useState<FeedFilters>(NO_FILTERS);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { companies, stories, generatedAt } = feed;
+  const retryFocused = useRef(false);
+  const { companies, stories, generatedAt, unavailable, hasMore } = feed;
 
   const sources = useMemo(() => sourcesOf(stories), [stories]);
   // State outlives a hidden route (Activity) while the feed can change, so a
@@ -61,7 +63,24 @@ export function FeedApp({
     return () => root.classList.remove(SCROLL_PADDING);
   }, []);
 
+  // A retry that works removes its button, which may have had focus. React
+  // sends no blur for an element it removes, so the ref still says so.
+  useLayoutEffect(() => {
+    if (unavailable || !retryFocused.current) return;
+    retryFocused.current = false;
+    heading.current?.focus();
+  }, [unavailable]);
+  // Forgotten while Activity hides the route.
+  useLayoutEffect(
+    () => () => {
+      retryFocused.current = false;
+    },
+    [],
+  );
+
   const hasCompanies = companies.length > 0;
+  // An unavailable feed has no stories either.
+  const hasStories = stories.length > 0;
 
   function clearFilters() {
     setFilters(NO_FILTERS);
@@ -80,7 +99,7 @@ export function FeedApp({
       <div className="flex">
         <Sidebar companies={companies} firstName={firstName} />
         <main className="min-w-0 flex-1 px-5 pt-6 pb-[calc(4.125rem+env(safe-area-inset-bottom)+2rem)] md:px-10 md:pt-8 md:pb-12">
-          <div className="mx-auto grid w-full max-w-[600px] gap-y-6 md:max-w-[680px] xl:max-w-[1100px] xl:grid-cols-[minmax(0,680px)_390px] xl:grid-rows-[auto_auto_auto_1fr] xl:gap-x-[30px]">
+          <div className="mx-auto grid w-full max-w-[600px] gap-y-6 md:max-w-[680px] xl:max-w-[1100px] xl:grid-cols-[minmax(0,680px)_390px] xl:grid-rows-[auto_1fr] xl:gap-x-[30px]">
             <div className="flex min-w-0 flex-col gap-4 xl:col-start-1">
               <div className="flex flex-col gap-1.5">
                 <h1
@@ -100,7 +119,7 @@ export function FeedApp({
                   Coverage around your followed companies.
                 </p>
               </div>
-              {hasCompanies && (
+              {hasStories && (
                 <>
                   <FeedFilterBar
                     companies={companies}
@@ -108,10 +127,9 @@ export function FeedApp({
                     filters={filters}
                     onChange={setFilters}
                   />
-                  <div className="hidden items-center justify-between gap-3 text-[0.6875rem] text-muted-foreground md:flex">
-                    <span className="font-semibold">Newest first</span>
-                    <span className="font-medium">Example items</span>
-                  </div>
+                  <p className="hidden text-[0.6875rem] font-semibold text-muted-foreground md:block">
+                    Newest first
+                  </p>
                 </>
               )}
             </div>
@@ -125,6 +143,38 @@ export function FeedApp({
                   <p className="text-sm text-muted-foreground">
                     Add companies to follow and their news will appear here.
                     Adding companies is coming soon.
+                  </p>
+                </section>
+              ) : unavailable ? (
+                <section
+                  aria-labelledby="feed-unavailable"
+                  className={cn(STATE_CARD, "items-start")}
+                  // The retry button is all that can take focus in here.
+                  onFocus={() => {
+                    retryFocused.current = true;
+                  }}
+                  onBlur={(event) => {
+                    // Still the active element: the window lost focus, not
+                    // the button.
+                    if (document.activeElement === event.target) return;
+                    retryFocused.current = false;
+                  }}
+                >
+                  <h2 id="feed-unavailable" className="text-base font-bold">
+                    We couldn&apos;t load your news
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    The news service didn&apos;t respond. Try again in a moment.
+                  </p>
+                  <RetryButton />
+                </section>
+              ) : !hasStories ? (
+                <section aria-labelledby="feed-none" className={STATE_CARD}>
+                  <h2 id="feed-none" className="text-base font-bold">
+                    No stories yet
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Nothing has been published for your watchlist recently.
                   </p>
                 </section>
               ) : shown.length === 0 ? (
@@ -155,11 +205,20 @@ export function FeedApp({
                   ))}
                 </ul>
               )}
+              {hasMore && hasStories && (
+                <p className="mt-4 text-xs text-muted-foreground">
+                  Showing the newest 100 stories. Filters and search cover only
+                  these.
+                </p>
+              )}
+              {/* Mounted while unavailable too, but empty: a region that
+                  arrives with its text in it is usually not announced. */}
               {hasCompanies && (
                 <p aria-live="polite" className="sr-only">
-                  {shown.length === 1
-                    ? "1 story shown"
-                    : `${shown.length} stories shown`}
+                  {!unavailable &&
+                    (shown.length === 1
+                      ? "1 story shown"
+                      : `${shown.length} stories shown`)}
                 </p>
               )}
             </div>
@@ -168,16 +227,10 @@ export function FeedApp({
                 `xl` it is the right-hand column, spanning every row. */}
             {/* With no companies there are no tickers or sources to talk about. */}
             {hasCompanies && (
-              <>
-                <div className="contents xl:col-start-2 xl:row-span-4 xl:row-start-1 xl:flex xl:flex-col xl:gap-10 xl:self-start">
-                  <ContextPanel companies={companies} />
-                  <ReportMismatch />
-                </div>
-
-                <p className="hidden text-[0.6875rem] text-muted-foreground md:block xl:col-start-1 xl:mt-6">
-                  Example content only · sources shown here are placeholders.
-                </p>
-              </>
+              <div className="contents xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:flex xl:flex-col xl:gap-10 xl:self-start">
+                <ContextPanel companies={companies} />
+                <ReportMismatch />
+              </div>
             )}
           </div>
         </main>

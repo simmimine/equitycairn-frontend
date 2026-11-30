@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { getFeed } from "@/lib/feed/get-feed";
@@ -7,9 +8,6 @@ import { getFeed } from "@/lib/feed/get-feed";
 import { FeedHarness } from "./harness";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
-
-/** Fixed, so story times and the time filters give the same result every run. */
-const NOW = new Date("2026-11-25T12:00:00Z");
 
 async function Content({
   searchParams,
@@ -20,19 +18,22 @@ async function Content({
   // (a prerender would bake in the env var as it was at build time).
   const q = await searchParams;
   if (process.env.E2E_FAKE_FEED !== "1") notFound();
+  // As the real session lookup does before /feed asks for news. With no tickers
+  // `getFeed` reads the clock without fetching, which a prerender may not.
+  await connection();
   const tickers = (q.tickers ?? "AAPL,NVDA,MSFT")
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
   const name = q.name ?? "Simeon";
-  const feed = await getFeed(tickers, NOW);
+  const feed = await getFeed(tickers);
   return <FeedHarness feed={feed} firstName={name || null} />;
 }
 
 /**
- * Test-only page: the real feed on mocked stories with a fake sign out, so
- * Playwright can exercise it without Supabase. 404s unless the e2e web server
- * (playwright.config.ts) turns it on.
+ * Test-only page: the real feed, with stories from `NEWS_API_URL`, and a fake
+ * sign out, so Playwright can exercise it without Supabase. 404s unless the e2e
+ * web server (playwright.config.ts) turns it on.
  *
  * `?tickers=AAPL,NVDA,MSFT` (empty for none) and `?name=Simeon` (empty for none).
  */

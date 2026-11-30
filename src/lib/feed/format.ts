@@ -13,8 +13,8 @@ export function formatPublished(iso: string): string {
 
 export function coverageLabel(story: Story): string {
   if (story.kind === "filing") return "Filed document · original link";
-  if (story.linkCount === 1) return "1 sample link";
-  return `${story.linkCount} sample links grouped`;
+  if (story.coverageCount === 1) return "1 source link";
+  return `${story.coverageCount} reports grouped`;
 }
 
 export function companyName(ticker: string): string | null {
