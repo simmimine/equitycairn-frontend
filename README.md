@@ -19,7 +19,7 @@ EquityCairn web frontend: Next.js (App Router) + Tailwind CSS + shadcn/ui, on th
 | `pnpm docker:build`                                  | Build the Docker image (`equitycairn-frontend`) |
 | `pnpm docker:run`                                    | Run the image on http://localhost:8080          |
 
-`pnpm test:e2e` starts its own dev server on :3100 (`E2E_PORT`) and a fake news server on :3101 (`E2E_NEWS_PORT`, `e2e/fake-news-api.mjs`). It points the app at the fake one, overriding `.env.local`, so no test reaches a real news backend. It fails if either port is taken; stop any running `pnpm dev` too, as Next allows one per directory. To test against a server you started yourself on `E2E_PORT` (for example `pnpm build` and `pnpm start`), set `E2E_REUSE_SERVER=1`. That server keeps its own settings, so start it with the `E2E_FAKE_*`, `NEWS_API_URL` and `NEWS_API_KEY` values from `playwright.config.ts`, or it may reach a real news backend.
+`pnpm test:e2e` starts its own dev server on :3100 (`E2E_PORT`) and a fake news server on :3101 (`E2E_NEWS_PORT`, `e2e/fake-news-api.mjs`). It points the app at the fake one, overriding `.env.local`, so no test reaches a real news backend. It fails if either port is taken; stop any running `pnpm dev` too, as Next allows one per directory. To test against a server you started yourself on `E2E_PORT` (for example `pnpm build` and `pnpm start`), set `E2E_REUSE_SERVER=1`. That server keeps its own settings, so start it with the `E2E_FAKE_*` values from `playwright.config.ts` and the fake news server's URL and key from `e2e/helpers.ts` (by default `NEWS_API_URL=http://127.0.0.1:3101`, following `E2E_NEWS_PORT`, and `NEWS_API_KEY=e2e-news-key`), or it may reach a real news backend.
 
 First-time setup: `pnpm install`, `pnpm exec playwright install chromium`, and `cp .env.example .env.local`.
 
@@ -34,7 +34,7 @@ Add shadcn components with `pnpm dlx shadcn@latest add <component>`.
 | `NEWS_API_URL` | Base URL of the news backend. Locally `http://127.0.0.1:8080`    |
 | `NEWS_API_KEY` | Its API key, from `newsd apikey new web` in the backend (secret) |
 
-Without them, or when the backend does not answer, the feed says it couldn't load the news. In deployment, set `NEWS_API_KEY` as a secret. Inside `pnpm docker:run`, `127.0.0.1` is the container itself, so use an address the container can reach.
+Without them, or when the backend does not answer, the feed says it couldn't load the news. In deployment, set `NEWS_API_KEY` as a secret. A `NEWS_API_URL` that points to another machine must be `https`: the key is sent with every request, and over `http` it travels in clear text. To run the app in Docker against a local backend, see [Docker / Cloud Run](#docker--cloud-run).
 
 **Ticker coverage:** the backend only collects SEC filings, and only for the tickers in its source config. Other companies on a watchlist show no stories until they are added there.
 
@@ -98,3 +98,22 @@ pnpm docker:run
 These wrap `sudo docker build -t equitycairn-frontend .` and `sudo docker run --rm -p 8080:8080 --env-file .env.local equitycairn-frontend`. `docker:run` passes your local `.env.local` into the container; on Cloud Run, set the environment variables and secrets at deploy time instead (see above). `pnpm docker:run` needs `.env.local` to exist and uses Docker `--env-file` semantics: write unquoted `KEY=value` lines, because quotes are NOT stripped.
 
 The image uses Next's `standalone` output and listens on `$PORT` (8080 by default), as Cloud Run expects.
+
+### With a local news backend
+
+The defaults do not work together: `docker:run` publishes host port 8080, which is also the backend's default, and inside the container `127.0.0.1` is the container itself, so a backend listening only there cannot be reached. Start the backend on another port, on an address the container can reach (in the backend repo):
+
+```sh
+make run LISTEN_ADDR=0.0.0.0:8081
+```
+
+It then listens on **all interfaces**, so other machines that can reach yours can connect to it over plain `http`; use this only on a network you trust, and stop it afterwards. Then, on Linux, run the image with the backend's address (`-e` overrides `.env.local`):
+
+```sh
+sudo docker run --rm -p 8080:8080 --env-file .env.local \
+  --add-host=host.docker.internal:host-gateway \
+  -e NEWS_API_URL=http://host.docker.internal:8081 \
+  equitycairn-frontend
+```
+
+This `http` request goes from the container to your own machine. If the feed still cannot load the news, check that the host firewall allows connections from Docker's network to port 8081.
