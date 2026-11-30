@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubMatchMedia, stubResizeObserver } from "@/test-utils/dom-stubs";
 
@@ -54,6 +54,10 @@ beforeEach(() => {
     hasMore: false,
     generatedAt: "2026-11-29T11:00:00.000Z",
   });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("FeedContent", () => {
@@ -130,7 +134,6 @@ describe("FeedContent", () => {
     const watchlist = screen.getByRole("list", { name: "Your watchlist" });
     expect(within(watchlist).getByText("AAPL")).toBeInTheDocument();
     expect(within(watchlist).getByText("MSFT")).toBeInTheDocument();
-    vi.restoreAllMocks();
   });
 
   it("shows an empty state with no tickers", async () => {

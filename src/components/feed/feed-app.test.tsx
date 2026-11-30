@@ -307,6 +307,62 @@ describe("FeedApp", () => {
     ).toHaveTextContent("AAPL");
   });
 
+  const down = makeFeed({ stories: [], unavailable: true });
+  const retry = () => screen.getByRole("button", { name: "Try again" });
+  const app = (f: Feed, mode: "visible" | "hidden" = "visible") => (
+    <Activity mode={mode}>
+      <FeedApp feed={f} firstName="Ann" signOutAction={vi.fn()} />
+    </Activity>
+  );
+
+  it("moves focus to the heading when a retry removes the focused button", () => {
+    const { rerender } = render(app(down));
+    retry().focus();
+    // A retry that fails leaves focus where it was.
+    rerender(app({ ...down }));
+    expect(retry()).toHaveFocus();
+
+    rerender(app(feed));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("leaves focus alone after a retry if the button did not have it", () => {
+    const { rerender } = render(app(down));
+    rerender(app(feed));
+    expect(document.body).toHaveFocus();
+
+    rerender(app(down));
+    retry().focus();
+    search().focus();
+    rerender(app(feed));
+    expect(search()).toHaveFocus();
+
+    // Left for nowhere in particular.
+    rerender(app(down));
+    retry().focus();
+    retry().blur();
+    rerender(app(feed));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("does not move focus for a retry button focused before its route was hidden", () => {
+    const { rerender } = render(app(down));
+    retry().focus();
+    rerender(app(down, "hidden"));
+    rerender(app(feed, "hidden"));
+    rerender(app(feed));
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
+  });
+
+  it("announces the count after a retry, in a region that was already there", () => {
+    const { container, rerender } = render(app(down));
+    const region = container.querySelector('p[aria-live="polite"]');
+    expect(region).toBeEmptyDOMElement();
+
+    rerender(app(feed));
+    expect(screen.getByText("6 stories shown")).toBe(region);
+  });
+
   it("says there are no stories yet, with no filters", () => {
     renderApp(makeFeed({ stories: [] }));
     expect(

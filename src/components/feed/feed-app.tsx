@@ -34,6 +34,7 @@ export function FeedApp({
 }) {
   const [chosen, setFilters] = useState<FeedFilters>(NO_FILTERS);
   const heading = useRef<HTMLHeadingElement>(null);
+  const retryFocused = useRef(false);
   const { companies, stories, generatedAt, unavailable, hasMore } = feed;
 
   const sources = useMemo(() => sourcesOf(stories), [stories]);
@@ -61,6 +62,21 @@ export function FeedApp({
     root.classList.add(SCROLL_PADDING);
     return () => root.classList.remove(SCROLL_PADDING);
   }, []);
+
+  // A retry that works removes its button, which may have had focus. React
+  // sends no blur for an element it removes, so the ref still says so.
+  useLayoutEffect(() => {
+    if (unavailable || !retryFocused.current) return;
+    retryFocused.current = false;
+    heading.current?.focus();
+  }, [unavailable]);
+  // Forgotten while Activity hides the route.
+  useLayoutEffect(
+    () => () => {
+      retryFocused.current = false;
+    },
+    [],
+  );
 
   const hasCompanies = companies.length > 0;
   // An unavailable feed has no stories either.
@@ -133,6 +149,13 @@ export function FeedApp({
                 <section
                   aria-labelledby="feed-unavailable"
                   className={cn(STATE_CARD, "items-start")}
+                  // The retry button is all that can take focus in here.
+                  onFocus={() => {
+                    retryFocused.current = true;
+                  }}
+                  onBlur={() => {
+                    retryFocused.current = false;
+                  }}
                 >
                   <h2 id="feed-unavailable" className="text-base font-bold">
                     We couldn&apos;t load your news
@@ -185,11 +208,14 @@ export function FeedApp({
                   these.
                 </p>
               )}
-              {hasCompanies && !unavailable && (
+              {/* Mounted while unavailable too, but empty: a region that
+                  arrives with its text in it is usually not announced. */}
+              {hasCompanies && (
                 <p aria-live="polite" className="sr-only">
-                  {shown.length === 1
-                    ? "1 story shown"
-                    : `${shown.length} stories shown`}
+                  {!unavailable &&
+                    (shown.length === 1
+                      ? "1 story shown"
+                      : `${shown.length} stories shown`)}
                 </p>
               )}
             </div>
