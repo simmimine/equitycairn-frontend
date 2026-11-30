@@ -1,9 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import {
+  OVERSIZE_TICKER,
+  REFUSED_TICKER,
   expectNoSidewaysScroll,
   expectTestPage,
+  serverFailure,
   setDefaultFontSize,
+  watchConsole,
 } from "./helpers";
 
 // The boards cover 390 and 1440; these check the feed at the widths in
@@ -480,12 +484,11 @@ test("tab bar targets are at least 44px", async ({ page }) => {
   }
 });
 
-for (const width of [320, 1440]) {
+for (const width of [320, 768, 1440]) {
   test(`a long unbroken ticker and name fit at ${width}px`, async ({
     page,
   }) => {
-    // 12 characters is the longest ticker the news API takes.
-    const long = "W".repeat(12);
+    const long = OVERSIZE_TICKER;
     const name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(3);
     await open(page, width, `${long},AAPL&name=${name}`);
     await expectNoSidewaysScroll(page);
@@ -493,10 +496,36 @@ for (const width of [320, 1440]) {
     await expect(story).toContainText(long);
     const card = await box(story);
     expect(card.x + card.width).toBeLessThanOrEqual(width);
+    await expect(page.getByRole("button", { name: long })).toBeVisible();
     const header = page.getByRole("banner");
     const menu = await box(
       header.getByRole("button", { name: "Account menu" }),
     );
     expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+  });
+
+  // The API refuses it, so this is the unavailable feed: no pills or stories,
+  // and below 768px no watchlist either.
+  test(`a 42-character ticker the API refuses fits at ${width}px`, async ({
+    page,
+  }) => {
+    const problems = watchConsole(page);
+    const name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(3);
+    await open(page, width, `${REFUSED_TICKER},AAPL&name=${name}`);
+    await expect(
+      page.getByRole("heading", { name: "We couldn't load your news" }),
+    ).toBeVisible();
+    for (const label of ["Sidebar", "Coverage at a glance"]) {
+      const place = page.getByRole("complementary", { name: label });
+      if (width < 768) {
+        await expect(place).toBeHidden();
+        continue;
+      }
+      await expect(place).toContainText(REFUSED_TICKER);
+      const b = await box(place);
+      expect(b.x + b.width, label).toBeLessThanOrEqual(width);
+    }
+    await expectNoSidewaysScroll(page);
+    expect(problems.filter((p) => !serverFailure(400).test(p))).toEqual([]);
   });
 }

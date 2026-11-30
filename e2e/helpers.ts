@@ -23,6 +23,34 @@ export const NEWS_API_URL = `http://127.0.0.1:${NEWS_PORT}`;
 /** Fake too; the server accepts no other, and no page may show it. */
 export const NEWS_API_KEY = "e2e-news-key";
 
+/** 42 characters, which the real API refuses with a 400. */
+export const REFUSED_TICKER = "W".repeat(42);
+/**
+ * As long, but the fake server accepts it (see there), so pills and story cards
+ * can be laid out with it; the real feed shows neither for such a ticker.
+ */
+export const OVERSIZE_TICKER = `OVERSIZE${"W".repeat(34)}`;
+
+/** Console errors and React warnings, so a test can assert there were none. */
+export function watchConsole(page: Page) {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error}`));
+  page.on("console", (message) => {
+    const text = message.text();
+    if (message.type() === "error" || /hydrat/i.test(text)) {
+      problems.push(`${message.type()}: ${text}`);
+    }
+  });
+  return problems;
+}
+
+/**
+ * The server's log line for a failed news request, which `next dev` (not a
+ * production build) replays in the browser.
+ */
+export const serverFailure = (status: number) =>
+  new RegExp(`^error: .*news API: HTTP ${status}`);
+
 export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 
 /** Waits until React has attached its handlers to the element. */

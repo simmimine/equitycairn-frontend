@@ -4,19 +4,31 @@
 // Tickers with a meaning of their own: DOWN (anywhere in the list) answers 500,
 // NONE has no stories, MORE says there are older ones, LONG has a story with
 // very long unbroken text. As on the real service, a share class is `BRK-B`:
-// `BRK.B` has no stories.
+// `BRK.B` has no stories. As on the real service, no tickers means every
+// company; the app must never ask that, so here it is a 500.
+//
+// One departure from the real service, for layout tests: a ticker starting
+// OVERSIZE is accepted at any length. Every other ticker over 12 is a 400.
 //
 // A test can also break, hold back and mend a ticker of its own:
 // POST /e2e/tickers/<TICKER>?down=0|1&hold=0|1
 import { createHash, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 
-const PORT = Number(process.env.E2E_NEWS_PORT) || 3101;
-const KEY = "e2e-news-key";
+/** Set by playwright.config.ts, from e2e/helpers.ts. */
+function setting(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+}
+
+const PORT = Number(setting("E2E_NEWS_PORT"));
+const KEY = setting("E2E_NEWS_KEY");
 const GENERATED_AT = Date.parse("2026-11-25T12:00:00Z");
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 // Under the app's 8 second timeout, so a test that never lets go still ends.
+// So whatever a test does while a reply is held must take less than this.
 const MAX_HOLD = 6000;
 
 const COMPANIES = {
@@ -192,9 +204,14 @@ async function listNews(req, res, params) {
   }
   const list = params.get("tickers");
   const tickers = list ? list.split(",") : [];
+  if (tickers.length === 0) {
+    return fail(res, 500, "internal", "asked for every company");
+  }
   if (
     tickers.length > 50 ||
-    !tickers.every((ticker) => /^[A-Za-z0-9.-]{1,12}$/.test(ticker))
+    !tickers.every((ticker) =>
+      /^([A-Za-z0-9.-]{1,12}|OVERSIZE[A-Z]+)$/.test(ticker),
+    )
   ) {
     return fail(res, 400, "invalid_parameter", "tickers");
   }

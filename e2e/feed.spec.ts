@@ -6,11 +6,15 @@ import {
   COLOR,
   NEWS_API_KEY,
   NEWS_API_URL,
+  OVERSIZE_TICKER,
+  REFUSED_TICKER,
   calls,
   expectNoSidewaysScroll,
   expectTestPage,
   isMobile,
+  serverFailure,
   setDefaultFontSize,
+  watchConsole,
 } from "./helpers";
 
 // Drives the real FeedApp and its real news client against a fake news server
@@ -21,22 +25,6 @@ const DEFAULT = ["AAPL", "NVDA", "MSFT"];
 const FIFTY = Array.from({ length: 50 }, (_, i) => `T${i}`);
 /** Each default ticker has one story from the past hour and one older one. */
 const ALL_STORIES = 6;
-
-/** The server's own log line for a failed request, as the browser shows it. */
-const SERVER_FAILURE = /^error: .*news API: HTTP 500/;
-
-/** Console errors and React warnings, so a test can assert there were none. */
-function watchConsole(page: Page) {
-  const problems: string[] = [];
-  page.on("pageerror", (error) => problems.push(`pageerror: ${error}`));
-  page.on("console", (message) => {
-    const text = message.text();
-    if (message.type() === "error" || /hydrat/i.test(text)) {
-      problems.push(`${message.type()}: ${text}`);
-    }
-  });
-  return problems;
-}
 
 async function open(page: Page, query = "") {
   await page.goto(`/e2e-feed${query}`);
@@ -562,11 +550,15 @@ test.describe("unusual watchlists", () => {
   test("a long unbroken ticker and name do not widen the page", async ({
     page,
   }) => {
-    // 12 characters is the longest ticker the news API takes.
-    const long = "W".repeat(12);
+    const long = OVERSIZE_TICKER;
     const name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(3);
     await open(page, `?tickers=${long},AAPL&name=${name}`);
     await expect(stories(page).first()).toContainText(long);
+    await expect(
+      page
+        .getByRole("group", { name: "Filter by company" })
+        .getByRole("button", { name: long }),
+    ).toBeVisible();
     await expectNoSidewaysScroll(page);
     for (const story of await stories(page).all()) {
       const box = (await story.boundingBox())!;
@@ -578,6 +570,40 @@ test.describe("unusual watchlists", () => {
     expect(dialog.x + dialog.width).toBeLessThanOrEqual(
       page.viewportSize()!.width,
     );
+    await expectNoSidewaysScroll(page);
+  });
+});
+
+test.describe("a ticker the API refuses", () => {
+  let problems: string[];
+
+  test.beforeEach(async ({ page }) => {
+    problems = watchConsole(page);
+  });
+
+  test.afterEach(() => {
+    expect(problems.filter((p) => !serverFailure(400).test(p))).toEqual([]);
+  });
+
+  // No pills or story cards here: an unavailable feed has neither. The
+  // OVERSIZE test above covers those. On a phone the watchlist is not shown
+  // either.
+  test("a 42-character one does not widen the page", async ({ page }) => {
+    const name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(3);
+    await open(page, `?tickers=${REFUSED_TICKER},AAPL&name=${name}`);
+    await expect(
+      page.getByRole("heading", { name: "We couldn't load your news" }),
+    ).toBeVisible();
+    if (!isMobile(page)) {
+      for (const label of ["Sidebar", "Coverage at a glance"]) {
+        await expect(
+          page.getByRole("complementary", { name: label }),
+        ).toContainText(REFUSED_TICKER);
+      }
+    }
+    await expectNoSidewaysScroll(page);
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await expectNoSidewaysScroll(page);
   });
 });
@@ -662,7 +688,7 @@ test.describe("couldn't load", () => {
   test.afterEach(async ({ page }) => {
     // `next dev` replays the server's log line in the browser, so that one is
     // expected here; anything else is not.
-    expect(problems.filter((p) => !SERVER_FAILURE.test(p))).toEqual([]);
+    expect(problems.filter((p) => !serverFailure(500).test(p))).toEqual([]);
     expect(problems.join("\n")).not.toContain(NEWS_API_KEY);
     expect(await page.content()).not.toContain(NEWS_API_KEY);
   });
@@ -732,6 +758,8 @@ test.describe("couldn't load", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   });
 
+  // The fake server holds a reply for 6s at most (the app gives up at 8s), so
+  // each key gets a pending retry of its own and only has to beat that alone.
   test("scroll keys still work while a retry is pending", async ({ page }) => {
     // Short enough that the page scrolls.
     await page.setViewportSize({
@@ -740,13 +768,9 @@ test.describe("couldn't load", () => {
     });
     const news = await flakyNews(page);
     await open(page, `?tickers=${news.ticker}`);
-    await news.set({ down: true, hold: true });
     await retry(page).focus();
-    await page.keyboard.press("Enter");
-    await expect(retry(page)).toHaveText("Trying…");
 
     const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
-    await page.evaluate(() => window.scrollTo(0, 0));
     for (const [key, direction] of [
       ["ArrowDown", 1],
       ["ArrowUp", -1],
@@ -755,6 +779,18 @@ test.describe("couldn't load", () => {
       ["End", 1],
       ["Home", -1],
     ] as const) {
+      await news.set({ down: true, hold: true });
+      await page.keyboard.press("Enter");
+      await expect(retry(page)).toHaveText("Trying…");
+      // Start from the end the key moves away from.
+      await page.evaluate(
+        (down) =>
+          window.scrollTo({
+            top: down ? 0 : document.documentElement.scrollHeight,
+            behavior: "instant",
+          }),
+        direction > 0,
+      );
       const before = await scrollY();
       await page.keyboard.press(key);
       await expect
@@ -764,11 +800,12 @@ test.describe("couldn't load", () => {
         })
         .toBe(direction);
       await settled(page);
+      // Still pending, and focus has not moved.
+      await expect(retry(page)).toHaveText("Trying…");
+      await expect(retry(page)).toBeFocused();
+      await news.set({ down: true, hold: false });
+      await expect(retry(page)).toHaveText("Try again");
     }
-    // Still pending, and focus has not moved.
-    await expect(retry(page)).toHaveText("Trying…");
-    await expect(retry(page)).toBeFocused();
-    await news.set({ down: true, hold: false });
     await expect(failedAgain(page)).toBeVisible();
   });
 

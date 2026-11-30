@@ -19,7 +19,7 @@ EquityCairn web frontend: Next.js (App Router) + Tailwind CSS + shadcn/ui, on th
 | `pnpm docker:build`                                  | Build the Docker image (`equitycairn-frontend`) |
 | `pnpm docker:run`                                    | Run the image on http://localhost:8080          |
 
-`pnpm test:e2e` starts its own dev server on :3100 (`E2E_PORT`) and a fake news server on :3101 (`E2E_NEWS_PORT`, `e2e/fake-news-api.mjs`). It points the app at the fake one, overriding `.env.local`, so no test reaches a real news backend. Stop any running `pnpm dev` first: Next allows one per directory.
+`pnpm test:e2e` starts its own dev server on :3100 (`E2E_PORT`) and a fake news server on :3101 (`E2E_NEWS_PORT`, `e2e/fake-news-api.mjs`). It points the app at the fake one, overriding `.env.local`, so no test reaches a real news backend. It fails if either port is taken; stop any running `pnpm dev` too, as Next allows one per directory. To test against a server you started yourself on `E2E_PORT` (for example `pnpm build` and `pnpm start`), set `E2E_REUSE_SERVER=1`. That server keeps its own settings, so start it with the `E2E_FAKE_*`, `NEWS_API_URL` and `NEWS_API_KEY` values from `playwright.config.ts`, or it may reach a real news backend.
 
 First-time setup: `pnpm install`, `pnpm exec playwright install chromium`, and `cp .env.example .env.local`.
 

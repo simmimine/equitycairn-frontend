@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { NEWS_API_KEY, NEWS_API_URL, NEWS_PORT } from "./e2e/helpers";
 
 const port = Number(process.env.E2E_PORT) || 3100;
+// Off by default: a server already running may point at a real news backend.
+const reuseApp = process.env.E2E_REUSE_SERVER === "1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -31,8 +33,8 @@ export default defineConfig({
       // The news service the feed reads from; first, so it is up for the app.
       command: "node e2e/fake-news-api.mjs",
       url: `${NEWS_API_URL}/readyz`,
-      env: { E2E_NEWS_PORT: String(NEWS_PORT) },
-      reuseExistingServer: !process.env.CI,
+      env: { E2E_NEWS_PORT: String(NEWS_PORT), E2E_NEWS_KEY: NEWS_API_KEY },
+      reuseExistingServer: false,
     },
     {
       command: `pnpm dev --port ${port}`,
@@ -42,11 +44,12 @@ export default defineConfig({
         E2E_FAKE_AUTH: "1",
         E2E_FAKE_FEED: "1",
         E2E_FAKE_SETTINGS: "1",
-        // These win over .env.local, so no test reaches a real news service.
+        // These win over .env.local, so a server started here never reaches a
+        // real news service.
         NEWS_API_URL,
         NEWS_API_KEY,
       },
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: reuseApp,
       timeout: 120_000,
     },
   ],
