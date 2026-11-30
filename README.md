@@ -15,13 +15,28 @@ EquityCairn web frontend: Next.js (App Router) + Tailwind CSS + shadcn/ui, on th
 | `pnpm build` / `pnpm start`                          | Production build / server                       |
 | `pnpm lint` / `pnpm typecheck` / `pnpm format:check` | Static checks                                   |
 | `pnpm test`                                          | Vitest unit/component tests                     |
-| `pnpm test:e2e`                                      | Playwright tests (starts dev server on :3100)   |
+| `pnpm test:e2e`                                      | Playwright tests (see below)                    |
 | `pnpm docker:build`                                  | Build the Docker image (`equitycairn-frontend`) |
 | `pnpm docker:run`                                    | Run the image on http://localhost:8080          |
+
+`pnpm test:e2e` starts its own dev server on :3100 (`E2E_PORT`) and a fake news server on :3101 (`E2E_NEWS_PORT`, `e2e/fake-news-api.mjs`). It points the app at the fake one, overriding `.env.local`, so no test reaches a real news backend. Stop any running `pnpm dev` first: Next allows one per directory.
 
 First-time setup: `pnpm install`, `pnpm exec playwright install chromium`, and `cp .env.example .env.local`.
 
 Add shadcn components with `pnpm dlx shadcn@latest add <component>`.
+
+## News feed
+
+`/feed` shows the newest 100 stories for the user's watchlist, fetched on the server from `equitycairn-news-backend`. Both settings are **server-only** (never prefix them with `NEXT_PUBLIC_`):
+
+| Variable       | Purpose                                                          |
+| -------------- | ---------------------------------------------------------------- |
+| `NEWS_API_URL` | Base URL of the news backend. Locally `http://127.0.0.1:8080`    |
+| `NEWS_API_KEY` | Its API key, from `newsd apikey new web` in the backend (secret) |
+
+Without them, or when the backend does not answer, the feed says it couldn't load the news. In deployment, set `NEWS_API_KEY` as a secret. Inside `pnpm docker:run`, `127.0.0.1` is the container itself, so use an address the container can reach.
+
+**Ticker coverage:** the backend only collects SEC filings, and only for the tickers in its source config. Other companies on a watchlist show no stories until they are added there.
 
 ## Configuration and beta sign-ups
 

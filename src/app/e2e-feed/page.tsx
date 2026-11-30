@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { getFeed } from "@/lib/feed/get-feed";
@@ -17,6 +18,9 @@ async function Content({
   // (a prerender would bake in the env var as it was at build time).
   const q = await searchParams;
   if (process.env.E2E_FAKE_FEED !== "1") notFound();
+  // As the real session lookup does before /feed asks for news. With no tickers
+  // `getFeed` reads the clock without fetching, which a prerender may not.
+  await connection();
   const tickers = (q.tickers ?? "AAPL,NVDA,MSFT")
     .split(",")
     .map((t) => t.trim())

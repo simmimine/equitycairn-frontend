@@ -17,6 +17,12 @@ export const COLOR = {
   primary: "rgb(54, 111, 191)",
 };
 
+/** The fake news server (e2e/fake-news-api.mjs) the feed reads from. */
+export const NEWS_PORT = Number(process.env.E2E_NEWS_PORT) || 3101;
+export const NEWS_API_URL = `http://127.0.0.1:${NEWS_PORT}`;
+/** Fake too; the server accepts no other, and no page may show it. */
+export const NEWS_API_KEY = "e2e-news-key";
+
 export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 
 /** Waits until React has attached its handlers to the element. */

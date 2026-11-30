@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { NEWS_API_KEY, NEWS_API_URL, NEWS_PORT } from "./e2e/helpers";
+
 const port = Number(process.env.E2E_PORT) || 3100;
 
 export default defineConfig({
@@ -24,16 +26,28 @@ export default defineConfig({
       use: { ...devices["Pixel 7"] },
     },
   ],
-  webServer: {
-    command: `pnpm dev --port ${port}`,
-    url: `http://localhost:${port}`,
-    env: {
-      E2E_FAKE_ONBOARDING: "1",
-      E2E_FAKE_AUTH: "1",
-      E2E_FAKE_FEED: "1",
-      E2E_FAKE_SETTINGS: "1",
+  webServer: [
+    {
+      // The news service the feed reads from; first, so it is up for the app.
+      command: "node e2e/fake-news-api.mjs",
+      url: `${NEWS_API_URL}/readyz`,
+      env: { E2E_NEWS_PORT: String(NEWS_PORT) },
+      reuseExistingServer: !process.env.CI,
     },
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+    {
+      command: `pnpm dev --port ${port}`,
+      url: `http://localhost:${port}`,
+      env: {
+        E2E_FAKE_ONBOARDING: "1",
+        E2E_FAKE_AUTH: "1",
+        E2E_FAKE_FEED: "1",
+        E2E_FAKE_SETTINGS: "1",
+        // These win over .env.local, so no test reaches a real news service.
+        NEWS_API_URL,
+        NEWS_API_KEY,
+      },
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+  ],
 });

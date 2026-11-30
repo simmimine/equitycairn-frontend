@@ -484,8 +484,10 @@ for (const width of [320, 1440]) {
   test(`a long unbroken ticker and name fit at ${width}px`, async ({
     page,
   }) => {
-    const long = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOP";
-    await open(page, width, `${long},AAPL&name=${long}${long}`);
+    // 12 characters is the longest ticker the news API takes.
+    const long = "W".repeat(12);
+    const name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(3);
+    await open(page, width, `${long},AAPL&name=${name}`);
     await expectNoSidewaysScroll(page);
     const story = page.getByRole("article").first();
     await expect(story).toContainText(long);
