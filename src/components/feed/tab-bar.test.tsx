@@ -68,6 +68,22 @@ describe("TabBar", () => {
     expect(link).not.toHaveAttribute("aria-current");
   });
 
+  it("marks the watchlist tab as current on the watchlist page", () => {
+    render(
+      <ComingSoonProvider>
+        <TabBar current="watchlist" />
+      </ComingSoonProvider>,
+    );
+    const link = within(tabs()).getByRole("link", { name: "Watchlist" });
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(
+      link.querySelector('[data-slot="tab-indicator"]'),
+    ).toBeInTheDocument();
+    expect(
+      within(tabs()).getByRole("link", { name: "Feed" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
   it("links the profile tab to settings", () => {
     renderTabBar();
     const link = within(tabs()).getByRole("link", { name: "Profile" });

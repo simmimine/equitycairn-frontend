@@ -21,7 +21,11 @@ function Indicator() {
   );
 }
 
-export function TabBar({ current = "feed" }: { current?: "feed" | "profile" }) {
+export function TabBar({
+  current = "feed",
+}: {
+  current?: "feed" | "watchlist" | "profile";
+}) {
   const comingSoon = useComingSoon();
   const nav = useRef<HTMLElement>(null);
   // For the page's scroll padding (globals.css); 0 from `md`, where it is
@@ -42,7 +46,12 @@ export function TabBar({ current = "feed" }: { current?: "feed" | "profile" }) {
         <Newspaper className="size-5" />
         Feed
       </Link>
-      <Link href="/watchlist" className={`${TAB} text-muted-foreground`}>
+      <Link
+        href="/watchlist"
+        aria-current={current === "watchlist" ? "page" : undefined}
+        className={`${TAB} relative ${current === "watchlist" ? "text-link" : "text-muted-foreground"}`}
+      >
+        {current === "watchlist" && <Indicator />}
         <List className="size-5" />
         Watchlist
       </Link>

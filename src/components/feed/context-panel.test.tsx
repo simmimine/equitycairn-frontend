@@ -1,21 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ContextPanel } from "./context-panel";
-
-const notice = vi.hoisted(() => vi.fn());
-
-vi.mock("./coming-soon", () => ({ useComingSoon: () => notice }));
 
 const companies = [
   { ticker: "AAPL", name: "Apple Inc.", shown: true },
   { ticker: "ZZZZ", name: null, shown: true },
 ];
-
-beforeEach(() => {
-  notice.mockReset();
-});
 
 describe("ContextPanel", () => {
   it("explains where the tickers came from", () => {
@@ -39,12 +30,11 @@ describe("ContextPanel", () => {
     expect(unknown).toHaveTextContent(/^ZZZZ$/);
   });
 
-  it("says watchlist management is coming soon", async () => {
+  it("links to the watchlist page", () => {
     render(<ContextPanel companies={companies} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: /manage watchlist/i }),
-    );
-    expect(notice).toHaveBeenCalledWith("Watchlist management");
+    expect(
+      screen.getByRole("link", { name: /manage watchlist/i }),
+    ).toHaveAttribute("href", "/watchlist");
   });
 
   it("renders a 50-ticker watchlist", () => {
@@ -62,10 +52,12 @@ describe("ContextPanel", () => {
     expect(screen.getByRole("heading")).toHaveClass("text-base", "font-bold");
   });
 
-  it("gives the manage button a focus ring and a 24px target", () => {
+  it("gives the manage link a focus ring and a 24px target", () => {
     render(<ContextPanel companies={companies} />);
-    expect(
-      screen.getByRole("button", { name: /manage watchlist/i }),
-    ).toHaveClass("focus-visible:ring-3", "py-1", "-my-1");
+    expect(screen.getByRole("link", { name: /manage watchlist/i })).toHaveClass(
+      "focus-visible:ring-3",
+      "py-1",
+      "-my-1",
+    );
   });
 });

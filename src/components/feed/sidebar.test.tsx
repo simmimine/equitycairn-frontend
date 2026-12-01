@@ -35,6 +35,29 @@ describe("Sidebar", () => {
     expect(link).toHaveAttribute("aria-current", "page");
   });
 
+  it("links to the watchlist page, current only there", () => {
+    renderSidebar();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const link = within(nav).getByRole("link", { name: "Watchlist" });
+    expect(link).toHaveAttribute("href", "/watchlist");
+    expect(link).not.toHaveAttribute("aria-current");
+  });
+
+  it("can mark the watchlist as the current page", () => {
+    render(
+      <ComingSoonProvider>
+        <Sidebar companies={[]} firstName="Ann" active="watchlist" />
+      </ComingSoonProvider>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(
+      within(nav).getByRole("link", { name: "Watchlist" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(nav).getByRole("link", { name: "News feed" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
   it("shows a notice for Saved stories", () => {
     renderSidebar();
     fireEvent.click(screen.getByRole("button", { name: "Saved stories" }));

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Bookmark, Newspaper } from "lucide-react";
+import { Bookmark, List, Newspaper } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -18,9 +18,12 @@ const NAV_ITEM =
 export function Sidebar({
   companies,
   firstName,
+  active = "feed",
 }: {
   companies: Company[];
   firstName: string | null;
+  /** The page the sidebar is on. */
+  active?: "feed" | "watchlist";
 }) {
   const comingSoon = useComingSoon();
   const aside = useRef<HTMLElement>(null);
@@ -43,11 +46,33 @@ export function Sidebar({
       <nav aria-label="Main" className="flex flex-col gap-2.5">
         <Link
           href="/feed"
-          aria-current="page"
-          className={cn(NAV_ITEM, "bg-secondary font-bold")}
+          aria-current={active === "feed" ? "page" : undefined}
+          className={cn(
+            NAV_ITEM,
+            active === "feed"
+              ? "bg-secondary font-bold"
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
-          <Newspaper className="size-4 text-link" />
+          <Newspaper
+            className={cn("size-4", active === "feed" && "text-link")}
+          />
           News feed
+        </Link>
+        <Link
+          href="/watchlist"
+          aria-current={active === "watchlist" ? "page" : undefined}
+          className={cn(
+            NAV_ITEM,
+            active === "watchlist"
+              ? "bg-secondary font-bold"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <List
+            className={cn("size-4", active === "watchlist" && "text-link")}
+          />
+          Watchlist
         </Link>
         <button
           type="button"

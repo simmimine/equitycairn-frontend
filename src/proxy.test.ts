@@ -34,6 +34,15 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBe("http://localhost/login");
   });
 
+  it("guards the watchlist page", async () => {
+    expect(config.matcher).toContain("/watchlist/:path*");
+    createServerClient.mockReturnValue({
+      auth: { getClaims: async () => ({ data: null }) },
+    });
+    const response = await proxy(new NextRequest("http://localhost/watchlist"));
+    expect(response.headers.get("location")).toBe("http://localhost/login");
+  });
+
   it("lets a settings action through so it can say the session ended", async () => {
     createServerClient.mockReturnValue({
       auth: { getClaims: async () => ({ data: null }) },
@@ -46,6 +55,7 @@ describe("proxy", () => {
         }),
       );
     expect((await action("/settings")).headers.get("location")).toBeNull();
+    expect((await action("/watchlist")).headers.get("location")).toBeNull();
     expect((await action("/feed")).headers.get("location")).not.toBeNull();
   });
 });

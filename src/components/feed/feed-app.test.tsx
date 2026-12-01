@@ -191,9 +191,13 @@ describe("FeedApp", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Add companies to follow and their news will appear here. Adding companies is coming soon.",
+        "Add companies to your watchlist and their news will appear here.",
       ),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add companies" })).toHaveAttribute(
+      "href",
+      "/watchlist",
+    );
     expect(
       screen.queryByRole("group", { name: "Filter by company" }),
     ).toBeNull();
@@ -416,6 +420,18 @@ describe("FeedApp", () => {
     ).toBeNull();
     expect(
       screen.queryByRole("group", { name: "Filter by company" }),
+    ).toBeNull();
+    expect(
+      screen.getByText(
+        "All your companies are paused. Turn one on in your watchlist to see its news.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Open your watchlist" }),
+    ).toHaveAttribute("href", "/watchlist");
+    // No panel with a heading and no rows.
+    expect(
+      screen.queryByRole("complementary", { name: "Coverage at a glance" }),
     ).toBeNull();
   });
 

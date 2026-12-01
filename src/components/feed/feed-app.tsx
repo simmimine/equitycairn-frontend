@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import Link from "next/link";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { SURFACE, TEXT_LINK } from "@/components/brand/styles";
@@ -147,9 +148,15 @@ export function FeedApp({
                     No companies yet
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Add companies to follow and their news will appear here.
-                    Adding companies is coming soon.
+                    Add companies to your watchlist and their news will appear
+                    here.
                   </p>
+                  <Link
+                    href="/watchlist"
+                    className={cn(TEXT_LINK, FOCUS_RING, "rounded-sm text-sm")}
+                  >
+                    Add companies
+                  </Link>
                 </section>
               ) : unavailable ? (
                 <section
@@ -179,9 +186,28 @@ export function FeedApp({
                   <h2 id="feed-none" className="text-base font-bold">
                     No stories yet
                   </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Nothing has been published for your watchlist recently.
-                  </p>
+                  {shownCompanies.length === 0 ? (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        All your companies are paused. Turn one on in your
+                        watchlist to see its news.
+                      </p>
+                      <Link
+                        href="/watchlist"
+                        className={cn(
+                          TEXT_LINK,
+                          FOCUS_RING,
+                          "rounded-sm text-sm",
+                        )}
+                      >
+                        Open your watchlist
+                      </Link>
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Nothing has been published for your watchlist recently.
+                    </p>
+                  )}
                 </section>
               ) : shown.length === 0 ? (
                 <section
@@ -231,8 +257,8 @@ export function FeedApp({
 
             {/* Below `xl` its children join the column under the stories; from
                 `xl` it is the right-hand column, spanning every row. */}
-            {/* With no companies there are no tickers or sources to talk about. */}
-            {hasCompanies && (
+            {/* With none shown there are no tickers or sources to talk about. */}
+            {shownCompanies.length > 0 && (
               <div className="contents xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:flex xl:flex-col xl:gap-10 xl:self-start">
                 <ContextPanel companies={shownCompanies} />
                 <ReportMismatch />

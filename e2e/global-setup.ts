@@ -12,6 +12,8 @@ const ROUTES = [
   "/e2e-auth",
   "/e2e-feed",
   "/e2e-settings",
+  "/e2e-watchlist",
+  "/watchlist",
   "/settings",
   "/account/confirm",
 ];
