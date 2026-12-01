@@ -257,9 +257,6 @@ test.describe("feed page", () => {
 
   test("every unbuilt control says it is coming soon", async ({ page }) => {
     const sidebar = page.getByRole("complementary", { name: "Sidebar" });
-    const panel = page.getByRole("complementary", {
-      name: "Coverage at a glance",
-    });
     const tabs = page.getByRole("navigation", { name: "Tabs" });
     const controls = isMobile(page)
       ? [
