@@ -346,6 +346,23 @@ describe("WatchlistApp switch", () => {
     expect(screen.getByText("PAUSED · 1")).toBeInTheDocument();
   });
 
+  it("drops a row another tab already removed and says so", async () => {
+    actions.setShowInFeed.mockResolvedValue({
+      ok: false,
+      error: "not_found",
+    });
+    const user = show();
+    await user.click(screen.getByRole("switch", { name: "In feed, AAPL" }));
+    expect(
+      await screen.findByText("AAPL is no longer on your watchlist."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "In feed, AAPL" })).toBeNull();
+    expect(screen.getByText("FOLLOWING · 2")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add AAPL" }),
+    ).toBeInTheDocument();
+  });
+
   it("ignores a second click on its own row while saving, not on other rows", async () => {
     let finish: (r: WatchlistResult) => void = () => {};
     actions.setShowInFeed.mockReturnValueOnce(new Promise((r) => (finish = r)));
@@ -418,6 +435,28 @@ describe("WatchlistApp remove", () => {
       expect.stringContaining("ZZZZ"),
     ]);
     expect(screen.getByText("FOLLOWING · 3")).toBeInTheDocument();
+  });
+
+  it("clears the search so a failed removal's error is visible", async () => {
+    let finish: (r: WatchlistResult) => void = () => {};
+    actions.removeTicker.mockReturnValue(new Promise((r) => (finish = r)));
+    const user = show();
+    await user.click(screen.getByRole("button", { name: "Remove AAPL" }));
+    await user.type(
+      screen.getByRole("searchbox", {
+        name: "Search companies, tickers, or stories",
+      }),
+      "nv",
+    );
+    await act(async () => finish({ ok: false, error: "server_error" }));
+    expect(
+      await screen.findByText("Couldn't remove AAPL. Try again."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("searchbox", {
+        name: "Search companies, tickers, or stories",
+      }),
+    ).toHaveValue("");
   });
 
   it("ignores a second click while the first is in flight", async () => {

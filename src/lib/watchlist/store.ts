@@ -3,6 +3,7 @@ import "server-only";
 import { createSessionClient } from "@/lib/auth/session";
 
 export type WatchlistEntry = { ticker: string; showInFeed: boolean };
+export type SetShowResult = "ok" | "not_found";
 export type AddTickerResult = "ok" | "already_followed" | "too_many";
 
 type DbError = { message: string; code?: string } | null;
@@ -20,7 +21,9 @@ export async function listWatchlist(userId: string): Promise<WatchlistEntry[]> {
     .from("watchlist_items")
     .select("ticker,show_in_feed")
     .eq("user_id", userId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    // Onboarding inserts every ticker at once, so created_at ties.
+    .order("ticker", { ascending: true });
   check("list watchlist", error);
   return ((data ?? []) as { ticker: string; show_in_feed: boolean }[]).map(
     (r) => ({ ticker: r.ticker, showInFeed: r.show_in_feed }),
@@ -47,14 +50,17 @@ export async function setShowInFeed(
   userId: string,
   ticker: string,
   show: boolean,
-) {
+): Promise<SetShowResult> {
   const db = await createSessionClient();
-  const { error } = await db
+  const { data, error } = await db
     .from("watchlist_items")
     .update({ show_in_feed: show })
     .eq("user_id", userId)
-    .eq("ticker", ticker);
+    .eq("ticker", ticker)
+    .select("ticker");
   check("set show in feed", error);
+  // No row back means another tab already removed it.
+  return data && data.length > 0 ? "ok" : "not_found";
 }
 
 export async function removeTicker(userId: string, ticker: string) {

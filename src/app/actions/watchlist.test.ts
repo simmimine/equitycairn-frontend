@@ -98,6 +98,14 @@ describe("setShowInFeedAction", () => {
     expectRefreshed();
   });
 
+  it("reports not_found when the row is already gone", async () => {
+    setShowInFeed.mockResolvedValue("not_found");
+    expect(await setShowInFeedAction("AAPL", false)).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
   it("needs a session", async () => {
     getUser.mockResolvedValue(null);
     expect(await setShowInFeedAction("AAPL", true)).toEqual({

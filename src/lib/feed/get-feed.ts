@@ -19,6 +19,7 @@ const apiTicker = (ticker: string) => ticker.replaceAll(".", "-");
  * `unavailable`.
  */
 export async function getFeed(watchlist: WatchlistEntry[]): Promise<Feed> {
+  // Sliced before the paused filter: only harmless while MAX_TICKERS equals the database cap (50).
   const listed = watchlist.slice(0, MAX_TICKERS);
   const followed = listed.filter((e) => e.showInFeed).map((e) => e.ticker);
   const toCompanies = (stories: NewsStory[]) =>

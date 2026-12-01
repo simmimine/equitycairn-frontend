@@ -57,6 +57,11 @@ describe("listWatchlist", () => {
     });
     expect(calls).toContainEqual({
       table: "watchlist_items",
+      method: "order",
+      args: ["ticker", { ascending: true }],
+    });
+    expect(calls).toContainEqual({
+      table: "watchlist_items",
       method: "eq",
       args: ["user_id", UID],
     });
@@ -107,7 +112,8 @@ describe("addTicker", () => {
 
 describe("setShowInFeed", () => {
   it("updates only show_in_feed for that user's ticker", async () => {
-    await setShowInFeed(UID, "AAPL", false);
+    results.watchlist_items = { data: [{ ticker: "AAPL" }], error: null };
+    expect(await setShowInFeed(UID, "AAPL", false)).toBe("ok");
     expect(calls).toEqual([
       {
         table: "watchlist_items",
@@ -116,7 +122,15 @@ describe("setShowInFeed", () => {
       },
       { table: "watchlist_items", method: "eq", args: ["user_id", UID] },
       { table: "watchlist_items", method: "eq", args: ["ticker", "AAPL"] },
+      { table: "watchlist_items", method: "select", args: ["ticker"] },
     ]);
+  });
+
+  it("reports not_found when no row was updated", async () => {
+    results.watchlist_items = { data: [], error: null };
+    expect(await setShowInFeed(UID, "AAPL", false)).toBe("not_found");
+    results.watchlist_items = { data: null, error: null };
+    expect(await setShowInFeed(UID, "AAPL", false)).toBe("not_found");
   });
 
   it("throws on error", async () => {

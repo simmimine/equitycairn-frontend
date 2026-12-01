@@ -180,6 +180,7 @@ export function WatchlistApp({
       invalid: INVALID_MESSAGE,
       already_followed: `${ticker} is already on your watchlist.`,
       too_many: LIMIT_MESSAGE,
+      not_found: `Couldn't add ${ticker}. Try again.`,
       server_error: `Couldn't add ${ticker}. Try again.`,
       unauthenticated: "",
     }[result.error];
@@ -200,6 +201,16 @@ export function WatchlistApp({
     const result = await call(() => actions.setShowInFeed(ticker, show));
     busy.current.delete(ticker);
     if (result.ok) return;
+    if (result.error === "not_found") {
+      // Another tab removed it; drop it here too (props are not re-read).
+      setItems((current) => current.filter((i) => i.ticker !== ticker));
+      setRowError(ticker, null);
+      setMessage({
+        text: `${ticker} is no longer on your watchlist.`,
+        invalid: false,
+      });
+      return;
+    }
     set(!show);
     if (!signedOut(result)) {
       setRowError(ticker, `Couldn't update ${ticker}. Try again.`);
@@ -227,6 +238,8 @@ export function WatchlistApp({
       return restored;
     });
     if (!signedOut(result)) {
+      // The search may have hidden the row meanwhile; show its error.
+      setQuery("");
       setRowError(ticker, `Couldn't remove ${ticker}. Try again.`);
     }
   }

@@ -15,6 +15,7 @@ export type WatchlistResult =
         | "invalid"
         | "already_followed"
         | "too_many"
+        | "not_found"
         | "server_error";
     };
 
@@ -59,7 +60,11 @@ export async function setShowInFeedAction(
     if (!isValidTicker(clean) || typeof show !== "boolean") {
       return { ok: false, error: "invalid" };
     }
-    await setShowInFeed(user.id, clean, show);
+    const result = await setShowInFeed(user.id, clean, show);
+    if (result === "not_found") {
+      refresh();
+      return { ok: false, error: "not_found" };
+    }
     refresh();
     return { ok: true };
   } catch (err) {
