@@ -83,6 +83,15 @@ export function parseAbout(
 
 const TICKER = /^[A-Z.]{1,6}$/;
 
+/** Trim and uppercase; anything that is not a string becomes "". */
+export function normalizeTicker(input: unknown): string {
+  return typeof input === "string" ? input.trim().toUpperCase() : "";
+}
+
+export function isValidTicker(ticker: string): boolean {
+  return TICKER.test(ticker);
+}
+
 export function parseTickers(
   input: unknown,
 ):
@@ -91,10 +100,9 @@ export function parseTickers(
   if (typeof input !== "string") return { ok: false, error: "invalid" };
   const parts = input
     .split(/[\s,]+/)
-    .map((p) => p.trim().toUpperCase())
+    .map(normalizeTicker)
     .filter(Boolean);
-  if (!parts.every((p) => TICKER.test(p)))
-    return { ok: false, error: "invalid" };
+  if (!parts.every(isValidTicker)) return { ok: false, error: "invalid" };
   const tickers = [...new Set(parts)];
   if (tickers.length > MAX_WATCHLIST) return { ok: false, error: "too_many" };
   return { ok: true, tickers };

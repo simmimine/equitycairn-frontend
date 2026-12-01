@@ -7,6 +7,7 @@ import { stubMatchMedia, stubResizeObserver } from "@/test-utils/dom-stubs";
 const requireUser = vi.fn();
 const signOut = vi.hoisted(() => vi.fn());
 const getProfile = vi.fn();
+const listWatchlist = vi.fn();
 const listNews = vi.fn();
 const redirect = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
@@ -15,6 +16,9 @@ const redirect = vi.fn((url: string) => {
 vi.mock("@/lib/auth/session", () => ({ requireUser: () => requireUser() }));
 vi.mock("@/lib/onboarding/store", () => ({
   getProfile: (...a: unknown[]) => getProfile(...a),
+}));
+vi.mock("@/lib/watchlist/store", () => ({
+  listWatchlist: (...a: unknown[]) => listWatchlist(...a),
 }));
 vi.mock("@/app/actions/login", () => ({ signOut }));
 vi.mock("next/navigation", () => ({
@@ -64,7 +68,7 @@ describe("FeedContent", () => {
   it("sends users who haven't onboarded to /onboarding", async () => {
     getProfile.mockResolvedValue(null);
     await expect(FeedContent()).rejects.toThrow("NEXT_REDIRECT:/onboarding");
-    getProfile.mockResolvedValue({ onboardedAt: null, tickers: [] });
+    getProfile.mockResolvedValue({ onboardedAt: null });
     await expect(FeedContent()).rejects.toThrow("NEXT_REDIRECT:/onboarding");
   });
 
@@ -72,8 +76,11 @@ describe("FeedContent", () => {
     getProfile.mockResolvedValue({
       firstName: "Ann",
       onboardedAt: "2026-11-24T00:00:00Z",
-      tickers: ["AAPL", "MSFT"],
     });
+    listWatchlist.mockResolvedValue([
+      { ticker: "AAPL", showInFeed: true },
+      { ticker: "MSFT", showInFeed: true },
+    ]);
     render(await FeedContent());
     expect(
       screen.getByRole("heading", {
@@ -101,8 +108,8 @@ describe("FeedContent", () => {
     getProfile.mockResolvedValue({
       firstName: "Ann",
       onboardedAt: "2026-11-24T00:00:00Z",
-      tickers: ["AAPL"],
     });
+    listWatchlist.mockResolvedValue([{ ticker: "AAPL", showInFeed: true }]);
     render(await FeedContent());
     await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
     expect(signOut).not.toHaveBeenCalled();
@@ -114,8 +121,8 @@ describe("FeedContent", () => {
     getProfile.mockResolvedValue({
       firstName: "Ann",
       onboardedAt: "2026-11-24T00:00:00Z",
-      tickers: ["AAPL"],
     });
+    listWatchlist.mockResolvedValue([{ ticker: "AAPL", showInFeed: true }]);
     expect((await FeedContent()).key).toBe("u1");
   });
 
@@ -125,8 +132,11 @@ describe("FeedContent", () => {
     getProfile.mockResolvedValue({
       firstName: "Ann",
       onboardedAt: "2026-11-24T00:00:00Z",
-      tickers: ["AAPL", "MSFT"],
     });
+    listWatchlist.mockResolvedValue([
+      { ticker: "AAPL", showInFeed: true },
+      { ticker: "MSFT", showInFeed: true },
+    ]);
     render(await FeedContent());
     expect(
       screen.getByRole("heading", { name: "We couldn't load your news" }),
@@ -136,12 +146,46 @@ describe("FeedContent", () => {
     expect(within(watchlist).getByText("MSFT")).toBeInTheDocument();
   });
 
+  it("shows no stories, and asks for none, when every company is paused", async () => {
+    getProfile.mockResolvedValue({
+      firstName: null,
+      onboardedAt: "2026-11-24T00:00:00Z",
+    });
+    listWatchlist.mockResolvedValue([
+      { ticker: "AAPL", showInFeed: false },
+      { ticker: "MSFT", showInFeed: false },
+    ]);
+    render(await FeedContent());
+    expect(
+      screen.getByRole("heading", { name: "No stories yet" }),
+    ).toBeInTheDocument();
+    expect(listNews).not.toHaveBeenCalled();
+    const watchlist = screen.getByRole("list", { name: "Your watchlist" });
+    expect(within(watchlist).getAllByText("paused")).toHaveLength(2);
+  });
+
+  it("asks only for the shown companies", async () => {
+    getProfile.mockResolvedValue({
+      firstName: null,
+      onboardedAt: "2026-11-24T00:00:00Z",
+    });
+    listWatchlist.mockResolvedValue([
+      { ticker: "AAPL", showInFeed: true },
+      { ticker: "MSFT", showInFeed: false },
+    ]);
+    render(await FeedContent());
+    expect(listNews).toHaveBeenCalledExactlyOnceWith(["AAPL"]);
+    const chips = screen.getByRole("group", { name: "Filter by company" });
+    expect(within(chips).getByText("AAPL")).toBeInTheDocument();
+    expect(within(chips).queryByText("MSFT")).not.toBeInTheDocument();
+  });
+
   it("shows an empty state with no tickers", async () => {
     getProfile.mockResolvedValue({
       firstName: null,
       onboardedAt: "2026-11-24T00:00:00Z",
-      tickers: [],
     });
+    listWatchlist.mockResolvedValue([]);
     render(await FeedContent());
     expect(
       screen.getByRole("heading", { name: "No companies yet" }),

@@ -31,11 +31,13 @@ export async function proxy(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
-  // A settings action from an expired session must reach the action, which refuses it
-  // and lets the page say so while keeping what was typed. A redirect would not.
-  const settingsAction =
-    path === "/settings" && request.headers.has("next-action");
-  if (!authed && path !== "/login" && !settingsAction) {
+  // A settings or watchlist action from an expired session must reach the action,
+  // which refuses it and lets the page say so while keeping what was typed. A
+  // redirect would not.
+  const pageAction =
+    (path === "/settings" || path === "/watchlist") &&
+    request.headers.has("next-action");
+  if (!authed && path !== "/login" && !pageAction) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   if (authed && path === "/login") {
@@ -45,5 +47,11 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/feed/:path*", "/onboarding/:path*", "/settings/:path*", "/login"],
+  matcher: [
+    "/feed/:path*",
+    "/onboarding/:path*",
+    "/settings/:path*",
+    "/watchlist/:path*",
+    "/login",
+  ],
 };

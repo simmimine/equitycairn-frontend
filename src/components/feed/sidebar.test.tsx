@@ -8,7 +8,7 @@ import { ComingSoonProvider } from "./coming-soon";
 import { Sidebar } from "./sidebar";
 
 function renderSidebar(
-  companies: Company[] = [{ ticker: "AAPL", name: "Apple Inc." }],
+  companies: Company[] = [{ ticker: "AAPL", name: "Apple Inc.", shown: true }],
   firstName: string | null = "Ann",
 ) {
   return render(
@@ -35,13 +35,57 @@ describe("Sidebar", () => {
     expect(link).toHaveAttribute("aria-current", "page");
   });
 
-  it.each([
-    ["Saved stories", "Saved stories is coming soon."],
-    ["Manage watchlist", "Watchlist management is coming soon."],
-  ])("shows a notice for %s", (name, notice) => {
+  it("links to the watchlist page, current only there", () => {
     renderSidebar();
-    fireEvent.click(screen.getByRole("button", { name }));
-    expect(screen.getByRole("status")).toHaveTextContent(notice);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const link = within(nav).getByRole("link", { name: "Watchlist" });
+    expect(link).toHaveAttribute("href", "/watchlist");
+    expect(link).not.toHaveAttribute("aria-current");
+  });
+
+  it("can mark the watchlist as the current page", () => {
+    render(
+      <ComingSoonProvider>
+        <Sidebar companies={[]} firstName="Ann" active="watchlist" />
+      </ComingSoonProvider>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(
+      within(nav).getByRole("link", { name: "Watchlist" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(nav).getByRole("link", { name: "News feed" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("shows a notice for Saved stories", () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "Saved stories" }));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Saved stories is coming soon.",
+    );
+  });
+
+  it("links Manage to the watchlist page", () => {
+    renderSidebar();
+    expect(
+      screen.getByRole("link", { name: "Manage watchlist" }),
+    ).toHaveAttribute("href", "/watchlist");
+  });
+
+  it("dims a paused company and says it is paused", () => {
+    renderSidebar([
+      { ticker: "AAPL", name: "Apple Inc.", shown: true },
+      { ticker: "MSFT", name: "Microsoft", shown: false },
+    ]);
+    const [active, paused] = within(watchlist()).getAllByRole("listitem");
+    expect(within(active).queryByText("paused")).not.toBeInTheDocument();
+    expect(active).not.toHaveClass("text-muted-foreground");
+    expect(within(paused).getByText("paused")).toHaveClass("sr-only");
+    expect(paused).toHaveTextContent("MSFT");
+    expect(paused).toHaveClass("text-muted-foreground");
+    expect(within(paused).getByText("M")).toHaveClass("text-muted-foreground");
+    expect(within(paused).getByText("M")).not.toHaveClass("text-link");
   });
 
   it("lists each company with its initial, ticker and name", () => {
@@ -56,7 +100,7 @@ describe("Sidebar", () => {
   });
 
   it("omits an unknown company name", () => {
-    renderSidebar([{ ticker: "BRK.B", name: null }]);
+    renderSidebar([{ ticker: "BRK.B", name: null, shown: true }]);
     expect(within(watchlist()).getByRole("listitem").textContent).toBe(
       "BBRK.B",
     );
@@ -64,7 +108,11 @@ describe("Sidebar", () => {
 
   it("lists a 50-company watchlist", () => {
     renderSidebar(
-      Array.from({ length: 50 }, (_, i) => ({ ticker: `T${i}`, name: null })),
+      Array.from({ length: 50 }, (_, i) => ({
+        ticker: `T${i}`,
+        name: null,
+        shown: true,
+      })),
     );
     expect(within(watchlist()).getAllByRole("listitem")).toHaveLength(50);
   });
@@ -179,7 +227,7 @@ describe("Sidebar", () => {
   });
 
   it("draws round link-coloured markers and avatar", () => {
-    renderSidebar([{ ticker: "KO", name: null }]);
+    renderSidebar([{ ticker: "KO", name: null, shown: true }]);
     expect(screen.getByText("K")).toHaveClass(
       "size-7",
       "rounded-full",
@@ -190,9 +238,11 @@ describe("Sidebar", () => {
 
   it("gives Manage a focus ring and a 24px target", () => {
     renderSidebar();
-    expect(
-      screen.getByRole("button", { name: "Manage watchlist" }),
-    ).toHaveClass("focus-visible:ring-3", "p-1", "-m-1");
+    expect(screen.getByRole("link", { name: "Manage watchlist" })).toHaveClass(
+      "focus-visible:ring-3",
+      "p-1",
+      "-m-1",
+    );
   });
 
   it("is a card surface with no line above the profile", () => {

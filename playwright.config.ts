@@ -44,6 +44,7 @@ export default defineConfig({
         E2E_FAKE_AUTH: "1",
         E2E_FAKE_FEED: "1",
         E2E_FAKE_SETTINGS: "1",
+        E2E_FAKE_WATCHLIST: "1",
         // These win over .env.local, so a server started here never reaches a
         // real news service.
         NEWS_API_URL,

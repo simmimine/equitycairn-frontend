@@ -1,17 +1,15 @@
 "use client";
 
 import { cn } from "cn";
+import Link from "next/link";
 
 import { SURFACE, TEXT_LINK } from "@/components/brand/styles";
 import type { Company } from "@/lib/feed/types";
 
-import { useComingSoon } from "./coming-soon";
 import { FOCUS_RING } from "./styles";
 import { TickerChip } from "./ticker-chip";
 
 export function ContextPanel({ companies }: { companies: Company[] }) {
-  const comingSoon = useComingSoon();
-
   return (
     <aside
       aria-label="Coverage at a glance"
@@ -37,13 +35,12 @@ export function ContextPanel({ companies }: { companies: Company[] }) {
           </li>
         ))}
       </ul>
-      <button
-        type="button"
+      <Link
+        href="/watchlist"
         className={cn(TEXT_LINK, FOCUS_RING, "-my-1 rounded-sm py-1 text-xs")}
-        onClick={() => comingSoon("Watchlist management")}
       >
         Manage watchlist <span aria-hidden="true">→</span>
-      </button>
+      </Link>
     </aside>
   );
 }

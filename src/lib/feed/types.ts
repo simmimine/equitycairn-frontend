@@ -1,8 +1,13 @@
-export type Company = { ticker: string; name: string | null };
+export type Company = {
+  ticker: string;
+  name: string | null;
+  /** False when paused: listed in the sidebar, but not in the feed. */
+  shown: boolean;
+};
 
 export type Story = {
   id: string;
-  /** Followed companies only, in watchlist spelling and order; never empty. */
+  /** Shown companies only, in watchlist spelling and order; never empty. */
   tickers: string[];
   headline: string;
   publisher: string;

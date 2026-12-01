@@ -26,7 +26,15 @@ async function Content({
     .map((t) => t.trim())
     .filter(Boolean);
   const name = q.name ?? "Simeon";
-  const feed = await getFeed(tickers);
+  const paused = new Set(
+    (q.paused ?? "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean),
+  );
+  const feed = await getFeed(
+    tickers.map((ticker) => ({ ticker, showInFeed: !paused.has(ticker) })),
+  );
   return <FeedHarness feed={feed} firstName={name || null} />;
 }
 
@@ -35,7 +43,9 @@ async function Content({
  * sign out, so Playwright can exercise it without Supabase. 404s unless the e2e
  * web server (playwright.config.ts) turns it on.
  *
- * `?tickers=AAPL,NVDA,MSFT` (empty for none) and `?name=Simeon` (empty for none).
+ * `?tickers=AAPL,NVDA,MSFT` (empty for none), `?paused=NVDA` (those of the
+ * tickers that are paused, shown dimmed in the sidebar only) and `?name=Simeon`
+ * (empty for none).
  */
 export default function E2EFeedPage({
   searchParams,

@@ -53,13 +53,35 @@ describe("TabBar", () => {
     }
   });
 
-  it.each([
-    ["Watchlist", "Watchlist is coming soon."],
-    ["Saved", "Saved stories is coming soon."],
-  ])("shows a notice for %s", (name, notice) => {
+  it("shows a notice for Saved", () => {
     renderTabBar();
-    fireEvent.click(within(tabs()).getByRole("button", { name }));
-    expect(screen.getByRole("status")).toHaveTextContent(notice);
+    fireEvent.click(within(tabs()).getByRole("button", { name: "Saved" }));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Saved stories is coming soon.",
+    );
+  });
+
+  it("links the watchlist tab to the watchlist page", () => {
+    renderTabBar();
+    const link = within(tabs()).getByRole("link", { name: "Watchlist" });
+    expect(link).toHaveAttribute("href", "/watchlist");
+    expect(link).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks the watchlist tab as current on the watchlist page", () => {
+    render(
+      <ComingSoonProvider>
+        <TabBar current="watchlist" />
+      </ComingSoonProvider>,
+    );
+    const link = within(tabs()).getByRole("link", { name: "Watchlist" });
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(
+      link.querySelector('[data-slot="tab-indicator"]'),
+    ).toBeInTheDocument();
+    expect(
+      within(tabs()).getByRole("link", { name: "Feed" }),
+    ).not.toHaveAttribute("aria-current");
   });
 
   it("links the profile tab to settings", () => {

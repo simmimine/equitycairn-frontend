@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Bookmark, Newspaper } from "lucide-react";
+import { Bookmark, List, Newspaper } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -18,9 +18,12 @@ const NAV_ITEM =
 export function Sidebar({
   companies,
   firstName,
+  active = "feed",
 }: {
   companies: Company[];
   firstName: string | null;
+  /** The page the sidebar is on. */
+  active?: "feed" | "watchlist";
 }) {
   const comingSoon = useComingSoon();
   const aside = useRef<HTMLElement>(null);
@@ -43,11 +46,33 @@ export function Sidebar({
       <nav aria-label="Main" className="flex flex-col gap-2.5">
         <Link
           href="/feed"
-          aria-current="page"
-          className={cn(NAV_ITEM, "bg-secondary font-bold")}
+          aria-current={active === "feed" ? "page" : undefined}
+          className={cn(
+            NAV_ITEM,
+            active === "feed"
+              ? "bg-secondary font-bold"
+              : "text-muted-foreground hover:text-foreground",
+          )}
         >
-          <Newspaper className="size-4 text-link" />
+          <Newspaper
+            className={cn("size-4", active === "feed" && "text-link")}
+          />
           News feed
+        </Link>
+        <Link
+          href="/watchlist"
+          aria-current={active === "watchlist" ? "page" : undefined}
+          className={cn(
+            NAV_ITEM,
+            active === "watchlist"
+              ? "bg-secondary font-bold"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <List
+            className={cn("size-4", active === "watchlist" && "text-link")}
+          />
+          Watchlist
         </Link>
         <button
           type="button"
@@ -63,29 +88,40 @@ export function Sidebar({
           <h2 className="text-[0.6875rem] font-bold tracking-wide whitespace-nowrap text-muted-foreground uppercase">
             Your watchlist
           </h2>
-          <button
-            type="button"
+          <Link
+            href="/watchlist"
             aria-label="Manage watchlist"
-            onClick={() => comingSoon("Watchlist management")}
             className={cn(
               FOCUS_RING,
               "-m-1 rounded-sm p-1 text-xs font-semibold text-link hover:underline",
             )}
           >
             Manage
-          </button>
+          </Link>
         </div>
         <ul aria-label="Your watchlist">
-          {companies.map(({ ticker, name }) => (
-            <li key={ticker} className="flex min-h-12 items-center gap-3 px-3">
+          {companies.map(({ ticker, name, shown }) => (
+            <li
+              key={ticker}
+              className={cn(
+                "flex min-h-12 items-center gap-3 px-3",
+                !shown && "text-muted-foreground",
+              )}
+            >
               <span
                 aria-hidden="true"
-                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-link"
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold",
+                  shown ? "text-link" : "text-muted-foreground",
+                )}
               >
                 {ticker.charAt(0)}
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-xs font-bold">{ticker}</span>
+                <span className="truncate text-xs font-bold">
+                  {ticker}
+                  {!shown && <span className="sr-only"> paused</span>}
+                </span>
                 {name && (
                   <span className="truncate text-xs text-muted-foreground">
                     {name}
