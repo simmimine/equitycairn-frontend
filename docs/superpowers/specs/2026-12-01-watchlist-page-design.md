@@ -103,7 +103,7 @@ create policy watchlist_update_own on public.watchlist_items
   alone is not enough because the submitted value would stay lower case. Also set
   `autoCapitalize="characters"`, `autoCorrect="off"`, `spellCheck={false}`, `maxLength={6}`
   (the longest allowed ticker), and `autoComplete="off"`.
-- Whitespace around the input is dropped. Pasted text such as ` aapl ` becomes `AAPL`.
+- Whitespace around the input is dropped. Pasted text such as `aapl` becomes `AAPL`.
 - One shared `normalizeTicker(input)` (trim, upper case) in `src/lib/onboarding/schema.ts`, used
   by the field, the server action and `parseTickers`, so the rule exists once. The server
   normalises again; it never trusts the browser.
@@ -150,11 +150,11 @@ New actions in `src/app/actions/watchlist.ts`, each: `await` the session client,
 RLS applies, `revalidatePath("/feed")` and `revalidatePath("/watchlist")`, return
 `{ ok: true }` or `{ ok: false, error }` with a short code, never a raw database message.
 
-| Action | Input | Does |
-| --- | --- | --- |
-| `addTickerAction` | `ticker: string` | normalise, validate, insert; a conflict on `(user_id, ticker)` returns `already_followed` |
-| `setShowInFeedAction` | `ticker: string`, `show: boolean` | update `show_in_feed` for that user's ticker |
-| `removeTickerAction` | `ticker: string` | delete that user's ticker |
+| Action                | Input                             | Does                                                                                      |
+| --------------------- | --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `addTickerAction`     | `ticker: string`                  | normalise, validate, insert; a conflict on `(user_id, ticker)` returns `already_followed` |
+| `setShowInFeedAction` | `ticker: string`, `show: boolean` | update `show_in_feed` for that user's ticker                                              |
+| `removeTickerAction`  | `ticker: string`                  | delete that user's ticker                                                                 |
 
 Store functions (`src/lib/watchlist/store.ts`): `listWatchlist(userId)` returning
 `{ ticker, showInFeed }[]` ordered by `created_at`, plus the three writes above. Map the cap
