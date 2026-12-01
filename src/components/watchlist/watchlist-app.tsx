@@ -57,6 +57,7 @@ export function WatchlistApp({
 }) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
+  const [query, setQuery] = useState("");
   const [value, setValue] = useState("");
   const [message, setMessage] = useState<FieldMessage | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
@@ -87,6 +88,16 @@ export function WatchlistApp({
   }, [items]);
 
   const paused = items.filter((item) => !item.showInFeed).length;
+  // The header search narrows the rows only; counts use the full list.
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      ({ ticker }) =>
+        ticker.toLowerCase().includes(q) ||
+        (companyName(ticker) ?? "").toLowerCase().includes(q),
+    );
+  }, [items, query]);
   const followed = useMemo(() => new Set(items.map((i) => i.ticker)), [items]);
   const suggested = useMemo(
     () =>
@@ -199,7 +210,8 @@ export function WatchlistApp({
     const index = items.findIndex((i) => i.ticker === ticker);
     if (index < 0 || busy.current.has(ticker)) return;
     const item = items[index];
-    const next = items[index + 1];
+    const at = visible.findIndex((i) => i.ticker === ticker);
+    const next = at >= 0 ? visible[at + 1] : undefined;
     busy.current.add(ticker);
     setRowError(ticker, null);
     focusAfter.current = next ? { row: next.ticker } : "field";
@@ -227,9 +239,8 @@ export function WatchlistApp({
   return (
     <ComingSoonProvider>
       <AppHeader
-        query=""
-        onQueryChange={() => {}}
-        searchable={false}
+        query={query}
+        onQueryChange={setQuery}
         firstName={firstName}
         signOutAction={signOutAction}
       />
@@ -314,9 +325,9 @@ export function WatchlistApp({
                   <span>FOLLOWING · {items.length}</span>
                   <span>PAUSED · {paused}</span>
                 </div>
-                {items.length > 0 && (
+                {visible.length > 0 && (
                   <ul aria-label="Companies" className="flex flex-col gap-2.5">
-                    {items.map((item) => (
+                    {visible.map((item) => (
                       <WatchlistRow
                         key={item.ticker}
                         item={item}
@@ -333,9 +344,11 @@ export function WatchlistApp({
                   </ul>
                 )}
                 <p className="px-2 py-1 text-center text-xs text-muted-foreground">
-                  {items.length > 0
-                    ? "Add another company to widen your feed"
-                    : "You're not following any companies yet"}
+                  {items.length === 0
+                    ? "You're not following any companies yet"
+                    : visible.length === 0
+                      ? "No companies match your search."
+                      : "Add another company to widen your feed"}
                 </p>
               </section>
               <p aria-live="polite" className="sr-only">

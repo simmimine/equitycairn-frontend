@@ -431,3 +431,62 @@ describe("WatchlistApp remove", () => {
     await act(async () => finish(OK));
   });
 });
+
+describe("WatchlistApp header search", () => {
+  const search = () =>
+    screen.getByRole("searchbox", {
+      name: "Search companies, tickers, or stories",
+    });
+
+  it("filters rows by ticker, case-insensitively", async () => {
+    const user = show();
+    await user.type(search(), "nv");
+    const items = rows().getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent("NVDA");
+  });
+
+  it("filters rows by company name", async () => {
+    const user = show();
+    await user.type(search(), "apple");
+    const items = rows().getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveTextContent("AAPL");
+  });
+
+  it("keeps the counts on the full list and says when nothing matches", async () => {
+    const user = show();
+    await user.type(search(), "qqq");
+    expect(
+      screen.getByText("No companies match your search."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Companies" })).toBeNull();
+    expect(screen.getByText("FOLLOWING · 3")).toBeInTheDocument();
+    expect(screen.getByText("PAUSED · 1")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Add another company to widen your feed"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not touch the add field", async () => {
+    const user = show();
+    await user.type(search(), "nv");
+    await user.type(field(), "tsla{Enter}");
+    expect(actions.addTicker).toHaveBeenCalledWith("TSLA");
+    expect(search()).toHaveValue("nv");
+  });
+
+  it("moves focus to the next visible row after Remove", async () => {
+    const user = show();
+    await user.type(search(), "a"); // AAPL, NVDA
+    await user.click(screen.getByRole("button", { name: "Remove AAPL" }));
+    expect(screen.getByRole("button", { name: "Remove NVDA" })).toHaveFocus();
+  });
+
+  it("moves focus to the add field when no visible row follows", async () => {
+    const user = show();
+    await user.type(search(), "a");
+    await user.click(screen.getByRole("button", { name: "Remove NVDA" }));
+    expect(field()).toHaveFocus();
+  });
+});

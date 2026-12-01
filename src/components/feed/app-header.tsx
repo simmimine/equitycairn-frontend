@@ -32,12 +32,9 @@ export function AppHeader({
   onQueryChange,
   firstName,
   signOutAction,
-  searchable = true,
 }: {
   query: string;
   onQueryChange: (q: string) => void;
-  /** False on a page with nothing to search: the field and its button go. */
-  searchable?: boolean;
   firstName: string | null;
   signOutAction: () => void | Promise<void>;
 }) {
@@ -68,7 +65,6 @@ export function AppHeader({
   }
 
   useEffect(() => {
-    if (!searchable) return;
     function onKeyDown(event: KeyboardEvent) {
       if (!isSearchShortcut(event)) return;
       event.preventDefault();
@@ -76,7 +72,7 @@ export function AppHeader({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [openSearch, searchable]);
+  }, [openSearch]);
 
   // Crossing `md` starts the phone row closed. An empty field is then hidden
   // on a phone, and focus must not stay on something hidden.
@@ -104,66 +100,59 @@ export function AppHeader({
         >
           equitycairn
         </Link>
-        {searchable ? (
-          <div
-            className={cn(
-              "relative order-last basis-full pb-3 md:order-none md:block md:pb-0",
-              !shown && "hidden",
-            )}
-          >
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-[0.8125rem] left-3.5 size-4 text-muted-foreground"
-            />
-            <Input
-              ref={input}
-              type="search"
-              aria-label={SEARCH_LABEL}
-              placeholder={SEARCH_LABEL}
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              // Only a phone has a row to open; on a desktop it would be left
-              // open, and empty, for when the window narrows.
-              onFocus={() => isDesktop() || setOpen(true)}
-              onKeyDown={(event) => {
-                if (event.key !== "Escape") return;
-                // An open notice took this Escape (see ComingSoonProvider).
-                if (event.nativeEvent.defaultPrevented) return;
-                event.preventDefault();
-                closeSearch();
-                // Does nothing from `md`, where the button is not displayed.
-                toggle.current?.focus();
-              }}
-              // 16px on touch screens of any width, or iOS zooms in on focus.
-              className="h-[2.625rem] rounded-[11px] bg-background pl-10 md:pr-14 md:text-base md:pointer-fine:text-sm"
-            />
-            {hint && (
-              <kbd
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border px-1.5 font-sans text-[0.6875rem] text-muted-foreground md:block"
-              >
-                {hint}
-              </kbd>
-            )}
-          </div>
-        ) : (
-          // Keeps the grid's middle column.
-          <div aria-hidden="true" className="hidden md:block" />
-        )}
-        <div className="ml-auto flex items-center gap-2 md:justify-self-end">
-          {searchable && (
-            <Button
-              ref={toggle}
-              variant="ghost"
-              size="icon-lg"
-              aria-label="Search"
-              aria-expanded={shown}
-              onClick={shown ? closeSearch : openSearch}
-              className="md:hidden"
-            >
-              <Search />
-            </Button>
+        <div
+          className={cn(
+            "relative order-last basis-full pb-3 md:order-none md:block md:pb-0",
+            !shown && "hidden",
           )}
+        >
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[0.8125rem] left-3.5 size-4 text-muted-foreground"
+          />
+          <Input
+            ref={input}
+            type="search"
+            aria-label={SEARCH_LABEL}
+            placeholder={SEARCH_LABEL}
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            // Only a phone has a row to open; on a desktop it would be left
+            // open, and empty, for when the window narrows.
+            onFocus={() => isDesktop() || setOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              // An open notice took this Escape (see ComingSoonProvider).
+              if (event.nativeEvent.defaultPrevented) return;
+              event.preventDefault();
+              closeSearch();
+              // Does nothing from `md`, where the button is not displayed.
+              toggle.current?.focus();
+            }}
+            // 16px on touch screens of any width, or iOS zooms in on focus.
+            className="h-[2.625rem] rounded-[11px] bg-background pl-10 md:pr-14 md:text-base md:pointer-fine:text-sm"
+          />
+          {hint && (
+            <kbd
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border px-1.5 font-sans text-[0.6875rem] text-muted-foreground md:block"
+            >
+              {hint}
+            </kbd>
+          )}
+        </div>
+        <div className="ml-auto flex items-center gap-2 md:justify-self-end">
+          <Button
+            ref={toggle}
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Search"
+            aria-expanded={shown}
+            onClick={shown ? closeSearch : openSearch}
+            className="md:hidden"
+          >
+            <Search />
+          </Button>
           <Button
             variant="ghost"
             size="icon"
