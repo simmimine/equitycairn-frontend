@@ -37,22 +37,28 @@ export function FeedApp({
   const retryFocused = useRef(false);
   const { companies, stories, generatedAt, unavailable, hasMore } = feed;
 
+  // Paused companies are in the sidebar only: no chip, panel row or match.
+  const shownCompanies = useMemo(
+    () => companies.filter((c) => c.shown),
+    [companies],
+  );
+
   const sources = useMemo(() => sourcesOf(stories), [stories]);
   // State outlives a hidden route (Activity) while the feed can change, so a
   // choice the feed no longer has counts as none.
   const filters = useMemo<FeedFilters>(
     () => ({
       ...chosen,
-      ticker: companies.some((c) => c.ticker === chosen.ticker)
+      ticker: shownCompanies.some((c) => c.ticker === chosen.ticker)
         ? chosen.ticker
         : null,
       source: sources.find((source) => source === chosen.source) ?? null,
     }),
-    [chosen, companies, sources],
+    [chosen, shownCompanies, sources],
   );
   const shown = useMemo(
-    () => filterStories(stories, companies, filters, generatedAt),
-    [stories, companies, filters, generatedAt],
+    () => filterStories(stories, shownCompanies, filters, generatedAt),
+    [stories, shownCompanies, filters, generatedAt],
   );
 
   // Keeps a focused element clear of the sticky header and the phone tab bar.
@@ -122,7 +128,7 @@ export function FeedApp({
               {hasStories && (
                 <>
                   <FeedFilterBar
-                    companies={companies}
+                    companies={shownCompanies}
                     sources={sources}
                     filters={filters}
                     onChange={setFilters}
@@ -228,7 +234,7 @@ export function FeedApp({
             {/* With no companies there are no tickers or sources to talk about. */}
             {hasCompanies && (
               <div className="contents xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:flex xl:flex-col xl:gap-10 xl:self-start">
-                <ContextPanel companies={companies} />
+                <ContextPanel companies={shownCompanies} />
                 <ReportMismatch />
               </div>
             )}

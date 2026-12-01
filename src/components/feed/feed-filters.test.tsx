@@ -7,8 +7,8 @@ import { type Company, type FeedFilters, NO_FILTERS } from "@/lib/feed/types";
 import { FeedFilterBar } from "./feed-filters";
 
 const companies: Company[] = [
-  { ticker: "AAPL", name: "Apple Inc." },
-  { ticker: "ZZZZ", name: null },
+  { ticker: "AAPL", name: "Apple Inc.", shown: true },
+  { ticker: "ZZZZ", name: null, shown: true },
 ];
 const sources = ["Example Wire", "Sample Filings"];
 const busy: FeedFilters = {
@@ -107,6 +107,7 @@ describe("FeedFilterBar", () => {
     const many = Array.from({ length: 50 }, (_, i) => ({
       ticker: `T${i}`,
       name: null,
+      shown: true,
     }));
     const { group } = setup(NO_FILTERS, many);
     expect(within(group).getAllByRole("button")).toHaveLength(51);

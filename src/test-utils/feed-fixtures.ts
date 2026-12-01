@@ -19,9 +19,9 @@ export function makeStory(overrides: Partial<Story> = {}): Story {
 export function makeFeed(overrides: Partial<Feed> = {}): Feed {
   return {
     companies: [
-      { ticker: "AAPL", name: "Apple Inc." },
-      { ticker: "NVDA", name: "NVIDIA" },
-      { ticker: "MSFT", name: "Microsoft" },
+      { ticker: "AAPL", name: "Apple Inc.", shown: true },
+      { ticker: "NVDA", name: "NVIDIA", shown: true },
+      { ticker: "MSFT", name: "Microsoft", shown: true },
     ],
     stories: [makeStory()],
     generatedAt: "2026-11-25T12:00:00.000Z",

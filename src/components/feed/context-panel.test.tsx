@@ -9,8 +9,8 @@ const notice = vi.hoisted(() => vi.fn());
 vi.mock("./coming-soon", () => ({ useComingSoon: () => notice }));
 
 const companies = [
-  { ticker: "AAPL", name: "Apple Inc." },
-  { ticker: "ZZZZ", name: null },
+  { ticker: "AAPL", name: "Apple Inc.", shown: true },
+  { ticker: "ZZZZ", name: null, shown: true },
 ];
 
 beforeEach(() => {
@@ -51,6 +51,7 @@ describe("ContextPanel", () => {
     const many = Array.from({ length: 50 }, (_, i) => ({
       ticker: `T${i}`,
       name: `Company ${i}`,
+      shown: true,
     }));
     render(<ContextPanel companies={many} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(50);

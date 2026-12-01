@@ -63,29 +63,40 @@ export function Sidebar({
           <h2 className="text-[0.6875rem] font-bold tracking-wide whitespace-nowrap text-muted-foreground uppercase">
             Your watchlist
           </h2>
-          <button
-            type="button"
+          <Link
+            href="/watchlist"
             aria-label="Manage watchlist"
-            onClick={() => comingSoon("Watchlist management")}
             className={cn(
               FOCUS_RING,
               "-m-1 rounded-sm p-1 text-xs font-semibold text-link hover:underline",
             )}
           >
             Manage
-          </button>
+          </Link>
         </div>
         <ul aria-label="Your watchlist">
-          {companies.map(({ ticker, name }) => (
-            <li key={ticker} className="flex min-h-12 items-center gap-3 px-3">
+          {companies.map(({ ticker, name, shown }) => (
+            <li
+              key={ticker}
+              className={cn(
+                "flex min-h-12 items-center gap-3 px-3",
+                !shown && "text-muted-foreground",
+              )}
+            >
               <span
                 aria-hidden="true"
-                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-link"
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold",
+                  shown ? "text-link" : "text-muted-foreground",
+                )}
               >
                 {ticker.charAt(0)}
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-xs font-bold">{ticker}</span>
+                <span className="truncate text-xs font-bold">
+                  {ticker}
+                  {!shown && <span className="sr-only"> paused</span>}
+                </span>
                 {name && (
                   <span className="truncate text-xs text-muted-foreground">
                     {name}

@@ -10,11 +10,6 @@ import { useHeightVariable } from "./use-height-variable";
 const TAB =
   "flex flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset";
 
-const SOON_TABS = [
-  { label: "Watchlist", feature: "Watchlist", Icon: List },
-  { label: "Saved", feature: "Saved stories", Icon: Bookmark },
-];
-
 /** Marks the current tab without relying on colour. */
 function Indicator() {
   return (
@@ -47,17 +42,18 @@ export function TabBar({ current = "feed" }: { current?: "feed" | "profile" }) {
         <Newspaper className="size-5" />
         Feed
       </Link>
-      {SOON_TABS.map(({ label, feature, Icon }) => (
-        <button
-          key={label}
-          type="button"
-          onClick={() => comingSoon(feature)}
-          className={`${TAB} text-muted-foreground`}
-        >
-          <Icon className="size-5" />
-          {label}
-        </button>
-      ))}
+      <Link href="/watchlist" className={`${TAB} text-muted-foreground`}>
+        <List className="size-5" />
+        Watchlist
+      </Link>
+      <button
+        type="button"
+        onClick={() => comingSoon("Saved stories")}
+        className={`${TAB} text-muted-foreground`}
+      >
+        <Bookmark className="size-5" />
+        Saved
+      </button>
       <Link
         // On settings, a repeat tap keeps the page the user first came from.
         href={current === "profile" ? "/settings" : "/settings?from=/feed"}

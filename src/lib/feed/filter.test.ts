@@ -12,9 +12,9 @@ const NOW = "2026-11-24T10:00:00.000Z";
 const HOUR = 60 * 60 * 1000;
 
 const companies: Company[] = [
-  { ticker: "AAPL", name: "Apple Inc." },
-  { ticker: "NVDA", name: "NVIDIA" },
-  { ticker: "ZZZZ", name: null },
+  { ticker: "AAPL", name: "Apple Inc.", shown: true },
+  { ticker: "NVDA", name: "NVIDIA", shown: true },
+  { ticker: "ZZZZ", name: null, shown: true },
 ];
 
 function story(

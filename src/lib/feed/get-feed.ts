@@ -1,6 +1,7 @@
 import "server-only";
 
 import { listNews, NewsApiError, type NewsStory } from "@/lib/news/client";
+import type { WatchlistEntry } from "@/lib/watchlist/store";
 
 import { companyName } from "./format";
 import type { Company, Feed, Story } from "./types";
@@ -12,19 +13,25 @@ const NEW_FOR = 60 * 60 * 1000;
 const apiTicker = (ticker: string) => ticker.replaceAll(".", "-");
 
 /**
- * The newest stories for the user's watchlist, from the news API. When the API
- * fails, the companies are still returned and the feed is `unavailable`.
+ * The newest stories for the companies the user shows in their feed, from the
+ * news API. Paused companies are still returned, flagged, but never asked for.
+ * When the API fails, the companies are still returned and the feed is
+ * `unavailable`.
  */
-export async function getFeed(tickers: string[]): Promise<Feed> {
-  const followed = tickers.slice(0, MAX_TICKERS);
+export async function getFeed(watchlist: WatchlistEntry[]): Promise<Feed> {
+  const listed = watchlist.slice(0, MAX_TICKERS);
+  const followed = listed.filter((e) => e.showInFeed).map((e) => e.ticker);
+  const toCompanies = (stories: NewsStory[]) =>
+    listed.map((e) => toCompany(e, stories));
   const withoutStories = (unavailable: boolean): Feed => ({
-    companies: followed.map((ticker) => toCompany(ticker, [])),
+    companies: toCompanies([]),
     stories: [],
     generatedAt: new Date().toISOString(),
     unavailable,
     hasMore: false,
   });
-  // The API reads "no tickers" as every company, so it must not be asked.
+  // The API reads "no tickers" as every company, so it must not be asked: not
+  // for an empty watchlist, nor for one that is all paused.
   if (followed.length === 0) return withoutStories(false);
 
   let page;
@@ -38,7 +45,7 @@ export async function getFeed(tickers: string[]): Promise<Feed> {
 
   const generated = Date.parse(page.generatedAt);
   return {
-    companies: followed.map((ticker) => toCompany(ticker, page.stories)),
+    companies: toCompanies(page.stories),
     stories: page.stories.flatMap((story) => {
       const found = toStory(story, followed, generated);
       return found ? [found] : [];
@@ -50,12 +57,19 @@ export async function getFeed(tickers: string[]): Promise<Feed> {
 }
 
 /** Our own name for the company, else the first one the API gives. */
-function toCompany(ticker: string, stories: NewsStory[]): Company {
+function toCompany(
+  { ticker, showInFeed }: WatchlistEntry,
+  stories: NewsStory[],
+): Company {
   const fromApi = () =>
     stories
       .flatMap((story) => story.tickers)
       .find((t) => t.ticker === apiTicker(ticker) && t.company)?.company;
-  return { ticker, name: companyName(ticker) ?? fromApi() ?? null };
+  return {
+    ticker,
+    name: companyName(ticker) ?? fromApi() ?? null,
+    shown: showInFeed,
+  };
 }
 
 /** Null for a story about none of the followed companies. */

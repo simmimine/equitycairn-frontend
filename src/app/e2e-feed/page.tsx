@@ -26,7 +26,9 @@ async function Content({
     .map((t) => t.trim())
     .filter(Boolean);
   const name = q.name ?? "Simeon";
-  const feed = await getFeed(tickers);
+  const feed = await getFeed(
+    tickers.map((ticker) => ({ ticker, showInFeed: true })),
+  );
   return <FeedHarness feed={feed} firstName={name || null} />;
 }
 

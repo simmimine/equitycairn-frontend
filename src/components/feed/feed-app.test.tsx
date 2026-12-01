@@ -45,7 +45,7 @@ const feed: Feed = makeFeed({
 /** A feed for Apple alone, with no filing in it. */
 const appleOnly = makeFeed({
   generatedAt: NOW,
-  companies: [{ ticker: "AAPL", name: "Apple Inc." }],
+  companies: [{ ticker: "AAPL", name: "Apple Inc.", shown: true }],
   stories: [aged("one", "AAPL", HOUR), aged("two", "AAPL", 2 * HOUR)],
 });
 
@@ -372,6 +372,51 @@ describe("FeedApp", () => {
 
     rerender(app(feed));
     expect(screen.getByText("6 stories shown")).toBe(region);
+  });
+
+  it("leaves a paused company out of the chips and the context panel", () => {
+    renderApp(
+      makeFeed({
+        generatedAt: NOW,
+        companies: [
+          { ticker: "AAPL", name: "Apple Inc.", shown: true },
+          { ticker: "MSFT", name: "Microsoft", shown: false },
+        ],
+        stories: [aged("one", "AAPL", HOUR)],
+      }),
+    );
+    const chips = screen.getByRole("group", { name: "Filter by company" });
+    expect(
+      within(chips)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["All", "AAPL"]);
+    const panel = screen.getByRole("complementary", {
+      name: "Coverage at a glance",
+    });
+    expect(within(panel).queryByText("MSFT")).toBeNull();
+    // The sidebar still lists it.
+    const list = screen.getByRole("list", { name: "Your watchlist" });
+    expect(within(list).getByText("MSFT")).toBeInTheDocument();
+    expect(within(list).getByText("paused")).toBeInTheDocument();
+  });
+
+  it("says there are no stories yet when every company is paused", () => {
+    renderApp(
+      makeFeed({
+        companies: [{ ticker: "AAPL", name: "Apple Inc.", shown: false }],
+        stories: [],
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "No stories yet" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "No companies yet" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("group", { name: "Filter by company" }),
+    ).toBeNull();
   });
 
   it("says there are no stories yet, with no filters", () => {
