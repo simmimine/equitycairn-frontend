@@ -263,7 +263,6 @@ test.describe("feed page", () => {
     const tabs = page.getByRole("navigation", { name: "Tabs" });
     const controls = isMobile(page)
       ? [
-          [tabs.getByRole("button", { name: "Watchlist" }), "Watchlist"],
           [tabs.getByRole("button", { name: "Saved" }), "Saved stories"],
           [
             page.getByRole("button", { name: "Report a ticker mismatch" }),
@@ -277,18 +276,10 @@ test.describe("feed page", () => {
             "Saved stories",
           ],
           [
-            sidebar.getByRole("button", { name: "Manage watchlist" }),
-            "Watchlist management",
-          ],
-          [
             stories(page)
               .first()
               .getByRole("button", { name: "View coverage" }),
             "Coverage view",
-          ],
-          [
-            panel.getByRole("button", { name: "Manage watchlist" }),
-            "Watchlist management",
           ],
           [
             page.getByRole("button", { name: "Report a ticker mismatch" }),
@@ -312,7 +303,7 @@ test.describe("feed page", () => {
     const control = isMobile(page)
       ? page
           .getByRole("navigation", { name: "Tabs" })
-          .getByRole("button", { name: "Watchlist" })
+          .getByRole("button", { name: "Saved" })
       : page.getByRole("button", { name: "Help" });
     await control.focus();
     await page.keyboard.press("Enter");
@@ -401,7 +392,7 @@ test.describe("feed page", () => {
   test("the notice sits clear of the tab bar", async ({ page }) => {
     test.skip(!isMobile(page), "the tab bar is phone only");
     const tabs = page.getByRole("navigation", { name: "Tabs" });
-    await tabs.getByRole("button", { name: "Watchlist" }).click();
+    await tabs.getByRole("button", { name: "Saved" }).click();
     const box = (await notice(page).locator("> div").boundingBox())!;
     const bar = (await tabs.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
@@ -502,9 +493,12 @@ test.describe("unusual watchlists", () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Add companies to follow and their news will appear here. Adding companies is coming soon.",
+        "Add companies to your watchlist and their news will appear here.",
       ),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Add companies" }),
+    ).toHaveAttribute("href", "/watchlist");
     await expect(
       page.getByRole("group", { name: "Filter by company" }),
     ).toHaveCount(0);
@@ -903,6 +897,7 @@ test.describe("keyboard", () => {
           "Help",
           "Account menu",
           "News feed",
+          "Watchlist",
           "Saved stories",
           "Manage watchlist",
           "SSimeonPersonal workspace",

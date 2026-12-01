@@ -182,12 +182,12 @@ test("at 1440 the sidebar and panel spacing match the desktop board", async ({
   const saved = await box(
     sidebar.getByRole("button", { name: "Saved stories" }),
   );
-  near(saved.y, 150, "Saved stories top");
+  near(saved.y, 202, "Saved stories top");
   near(saved.height, 42, "Saved stories height");
   const heading = sidebar.getByRole("heading", { name: "Your watchlist" });
-  near(centre(await box(heading)), 226, "watchlist heading centre");
+  near(centre(await box(heading)), 278, "watchlist heading centre");
   const markers = sidebar.locator("li > span[aria-hidden]");
-  for (const [i, y] of [266, 314, 362].entries()) {
+  for (const [i, y] of [318, 366, 414].entries()) {
     near(centre(await box(markers.nth(i))), y, `marker ${i} centre`);
   }
 
@@ -373,8 +373,9 @@ for (const [fontSize, width, height] of [
     await page.locator("body").focus();
     for (const control of [
       sidebar.getByRole("link", { name: "News feed" }),
+      sidebar.getByRole("link", { name: "Watchlist", exact: true }),
       sidebar.getByRole("button", { name: "Saved stories" }),
-      sidebar.getByRole("button", { name: "Manage watchlist" }),
+      sidebar.getByRole("link", { name: "Manage watchlist" }),
     ]) {
       // Tab, as a keyboard reader does: the browser does the scrolling.
       for (let step = 0; step < 10; step++) {
